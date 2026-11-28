@@ -1,18 +1,66 @@
-# Financial Statement Analyser
+# Financial tools
 
-Analyse (some) UK bank statements and (some) credit card statements
+Personal tools for working with UK financial records. The repository has two main
+parts. They are independent of each other.
 
-## Purpose
+| Part | What it is for | Start here |
+|---|---|---|
+| **Financial statement analyser** | Money flows: bank accounts and credit cards. Categorises transactions, produces monthly income and expenditure summaries, and splits transactions between owners for shared finances. | [README.financial_statement_analyser.md](README.financial_statement_analyser.md) |
+| **Statement ingester** | Investments and pensions: reads statements (PDF) from different providers and turns them into uniform, date-ordered CSV tables, so the performance of an individual GIA, ISA or pension can be checked and analysed, and consolidated across providers and people. | [README.statements_ingest.md](README.statements_ingest.md) |
 
-This tool helps me:
-- Categorise transactions financial statements.
-- Produce monthly summaries of income and expenditure.
-- Split transactions between multiple owners for shared finances.
+The analyser looks at where money goes. The ingester looks at what money in investment
+and pension accounts is doing. The ingester's output is designed to feed later analysis
+tools, but nothing consumes it yet.
 
-## Scripts
+## Repository layout
 
-### `financial-statement-analyser.py`
-The main analysis script. Processes CSV statements against a YAML control file and produces reports.
+```
+financial_statement_analyser/        analyser package (core, loaders, validators)
+financial-statement-analyser.py      analyser: main script
+financial-statement-analyser-control-file-checker.py
+                                     analyser: strict validator for control.yaml
+find-specified-transactions.py       analyser: find transactions above/below a threshold
 
-### `financial-statement-analyser-control-file-checker.py`
-Strict YAML validator for `control.yaml`. Catches structural errors before analysis.
+statements_ingest/                   ingester package (providers, store, CLI)
+inspect_pdf.py                       look at a PDF's metadata and text layer (masked output available)
+
+tests/ingest/                        tests for the ingester (see its README)
+scripts/                             helper scripts
+docs/                                documentation and examples
+```
+
+Each component's README says how to run it and what it needs. In outline:
+
+- Python 3.12 (what the code is developed on).
+- The ingester needs `pdfplumber` to read real PDFs: `pip install pdfplumber`. Its tests
+  need nothing extra.
+
+## Tests
+
+The tests use the standard library `unittest`, so no extra dependency is needed (pytest
+will also run them). Each area keeps its tests and fixtures in its own directory under
+`tests/`.
+
+```
+python -m unittest discover -s tests -t .            # everything
+python -m unittest discover -s tests/ingest -t .     # just the statement ingester
+```
+
+The `-t .`: it stops `tests/` from shadowing real packages on the import path.
+
+## Privacy: what must never be committed
+
+This repository handles confidential financial data. Do not commit:
+
+- real statements (PDF or CSV), in any directory;
+- anything the tools generate from them: ingester stores, reports, extracted text;
+- the "corpus" and "golden" directories used by the optional real-statement regression
+  test (they hold real figures);
+- control and data files that contain real account details, unless you have checked them.
+
+Keep real data and generated output in a directory outside the repository. Test fixtures
+in this repository are synthetic and contain no real statement text.
+
+## Licence
+
+See [LICENSE](LICENSE).
