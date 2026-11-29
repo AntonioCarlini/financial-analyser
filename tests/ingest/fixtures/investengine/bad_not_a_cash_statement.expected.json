@@ -1,0 +1,7 @@
+{
+  "accounts": [],
+  "source_type": "cash_statement",
+  "warnings": [
+    "no 'Cash Statement:' sections found: not an InvestEngine cash statement"
+  ]
+}

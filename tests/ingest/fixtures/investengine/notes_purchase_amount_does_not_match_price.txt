@@ -1,0 +1,16 @@
+﻿Cash Statement: 06 Apr 2021 - 28 Nov 2026 (Portfolio: Cash / Reference: IP10000001)
+Date,Activity,Credit,Debit,Balance
+06/04/21,Opening Balance,,,0
+08/03/24,Payment Received,9000.00,,9000.00
+08/03/24,Transfer out to portfolio IP10000002,,4000.00,5000.00
+08/03/24,Transfer out to portfolio IP10000003,,5000.00,0.00
+Cash Statement: 06 Apr 2021 - 28 Nov 2026 (Portfolio: Example Global Equity ETF / Reference: IP10000002)
+Date,Activity,Credit,Debit,Balance
+06/04/21,Opening Balance,,,0
+08/03/24,Transfer in from portfolio IP10000001,4000.00,,4000.00
+11/03/24,Purchase of 5.0000 Example Global Equity ETF @ 779.059034. External Ref = AA00000001,,3000.00,1000.00
+Cash Statement: 06 Apr 2021 - 28 Nov 2026 (Portfolio: Example Gilt ETF / Reference: IP10000003)
+Date,Activity,Credit,Debit,Balance
+06/04/21,Opening Balance,,,0
+08/03/24,Transfer in from portfolio IP10000001,5000.00,,5000.00
+12/03/24,Purchase of 10.0000 Example Gilt ETF @ 450.123456. External Ref = AA00000002,,4501.23,498.77

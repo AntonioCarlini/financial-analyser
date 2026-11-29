@@ -17,15 +17,11 @@ import unittest
 from statements_ingest.models import ACCOUNT_TYPES, TRANSACTION_KINDS, validate_account
 from statements_ingest.providers import PROVIDERS
 
-from .support import FIXTURES, canonical, dump, fixture_cases, update_golden_requested
+from .support import FIXTURES, canonical, dump, fixture_cases, parse, update_golden_requested
 
 ISO_AS_OF = re.compile(r"^\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\dZ)?$")
 ISO_TS = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
 CCY = re.compile(r"^[A-Z]{3}$")
-
-
-def parse(provider: str, text: str):
-    return PROVIDERS[provider].parse_text(text)
 
 
 def hard_problems(doc):

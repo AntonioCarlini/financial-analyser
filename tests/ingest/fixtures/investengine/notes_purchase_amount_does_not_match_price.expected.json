@@ -1,0 +1,223 @@
+{
+  "accounts": [
+    {
+      "account_ref": "IP10000001",
+      "account_type": "ISA",
+      "as_of": "2026-11-28T23:59:59Z",
+      "cash": "0",
+      "currency": "GBP",
+      "holdings": null,
+      "label": "Cash",
+      "notes": [],
+      "period_end": "2026-11-28T23:59:59Z",
+      "period_start": "2021-04-06T00:00:00Z",
+      "portfolio": null,
+      "positions": [],
+      "problems": [],
+      "totals": [
+        {
+          "amount": "0",
+          "currency": "GBP",
+          "measure": "opening_balance"
+        }
+      ],
+      "transactions": [
+        {
+          "amount": "9000",
+          "counterparty": "",
+          "currency": "GBP",
+          "external_id": "",
+          "fees": null,
+          "fx_fee": null,
+          "fx_rate": null,
+          "instrument_name": "",
+          "isin": "",
+          "kind": "deposit",
+          "price": null,
+          "price_currency": "",
+          "quantity": null,
+          "raw_type": "Payment Received",
+          "seq": 0,
+          "ticker": "",
+          "timestamp": "2024-03-08T00:00:00Z",
+          "withholding_tax": null
+        },
+        {
+          "amount": "-4000",
+          "counterparty": "IP10000002",
+          "currency": "GBP",
+          "external_id": "",
+          "fees": null,
+          "fx_fee": null,
+          "fx_rate": null,
+          "instrument_name": "",
+          "isin": "",
+          "kind": "transfer",
+          "price": null,
+          "price_currency": "",
+          "quantity": null,
+          "raw_type": "Transfer out",
+          "seq": 0,
+          "ticker": "",
+          "timestamp": "2024-03-08T00:00:00Z",
+          "withholding_tax": null
+        },
+        {
+          "amount": "-5000",
+          "counterparty": "IP10000003",
+          "currency": "GBP",
+          "external_id": "",
+          "fees": null,
+          "fx_fee": null,
+          "fx_rate": null,
+          "instrument_name": "",
+          "isin": "",
+          "kind": "transfer",
+          "price": null,
+          "price_currency": "",
+          "quantity": null,
+          "raw_type": "Transfer out",
+          "seq": 0,
+          "ticker": "",
+          "timestamp": "2024-03-08T00:00:00Z",
+          "withholding_tax": null
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "account_ref": "IP10000002",
+      "account_type": "ISA",
+      "as_of": "2026-11-28T23:59:59Z",
+      "cash": "1000",
+      "currency": "GBP",
+      "holdings": null,
+      "label": "Example Global Equity ETF",
+      "notes": [
+        "row 3: quantity x price does not match the amount"
+      ],
+      "period_end": "2026-11-28T23:59:59Z",
+      "period_start": "2021-04-06T00:00:00Z",
+      "portfolio": null,
+      "positions": [],
+      "problems": [],
+      "totals": [
+        {
+          "amount": "0",
+          "currency": "GBP",
+          "measure": "opening_balance"
+        }
+      ],
+      "transactions": [
+        {
+          "amount": "4000",
+          "counterparty": "IP10000001",
+          "currency": "GBP",
+          "external_id": "",
+          "fees": null,
+          "fx_fee": null,
+          "fx_rate": null,
+          "instrument_name": "",
+          "isin": "",
+          "kind": "transfer",
+          "price": null,
+          "price_currency": "",
+          "quantity": null,
+          "raw_type": "Transfer in",
+          "seq": 0,
+          "ticker": "",
+          "timestamp": "2024-03-08T00:00:00Z",
+          "withholding_tax": null
+        },
+        {
+          "amount": "-3000",
+          "counterparty": "",
+          "currency": "GBP",
+          "external_id": "AA00000001",
+          "fees": null,
+          "fx_fee": null,
+          "fx_rate": null,
+          "instrument_name": "Example Global Equity ETF",
+          "isin": "",
+          "kind": "buy",
+          "price": "779.059034",
+          "price_currency": "",
+          "quantity": "5",
+          "raw_type": "Purchase",
+          "seq": 0,
+          "ticker": "",
+          "timestamp": "2024-03-11T00:00:00Z",
+          "withholding_tax": null
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "account_ref": "IP10000003",
+      "account_type": "ISA",
+      "as_of": "2026-11-28T23:59:59Z",
+      "cash": "498.77",
+      "currency": "GBP",
+      "holdings": null,
+      "label": "Example Gilt ETF",
+      "notes": [],
+      "period_end": "2026-11-28T23:59:59Z",
+      "period_start": "2021-04-06T00:00:00Z",
+      "portfolio": null,
+      "positions": [],
+      "problems": [],
+      "totals": [
+        {
+          "amount": "0",
+          "currency": "GBP",
+          "measure": "opening_balance"
+        }
+      ],
+      "transactions": [
+        {
+          "amount": "5000",
+          "counterparty": "IP10000001",
+          "currency": "GBP",
+          "external_id": "",
+          "fees": null,
+          "fx_fee": null,
+          "fx_rate": null,
+          "instrument_name": "",
+          "isin": "",
+          "kind": "transfer",
+          "price": null,
+          "price_currency": "",
+          "quantity": null,
+          "raw_type": "Transfer in",
+          "seq": 0,
+          "ticker": "",
+          "timestamp": "2024-03-08T00:00:00Z",
+          "withholding_tax": null
+        },
+        {
+          "amount": "-4501.23",
+          "counterparty": "",
+          "currency": "GBP",
+          "external_id": "AA00000002",
+          "fees": null,
+          "fx_fee": null,
+          "fx_rate": null,
+          "instrument_name": "Example Gilt ETF",
+          "isin": "",
+          "kind": "buy",
+          "price": "450.123456",
+          "price_currency": "GBP",
+          "quantity": "10",
+          "raw_type": "Purchase",
+          "seq": 0,
+          "ticker": "",
+          "timestamp": "2024-03-12T00:00:00Z",
+          "withholding_tax": null
+        }
+      ],
+      "warnings": []
+    }
+  ],
+  "source_type": "cash_statement",
+  "warnings": []
+}

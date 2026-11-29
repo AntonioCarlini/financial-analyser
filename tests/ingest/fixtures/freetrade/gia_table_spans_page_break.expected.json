@@ -7,6 +7,7 @@
       "cash": "300.5",
       "currency": "GBP",
       "holdings": "10000",
+      "label": null,
       "notes": [],
       "period_end": null,
       "period_start": null,

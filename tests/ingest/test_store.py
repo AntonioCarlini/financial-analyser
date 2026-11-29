@@ -10,10 +10,9 @@ from decimal import Decimal as D
 from pathlib import Path
 
 from statements_ingest.models import ParsedAccount, PeriodTotal, Position, Transaction
-from statements_ingest.providers import PROVIDERS
 from statements_ingest.store import Store, StoreError, find_gaps, find_range_gaps
 
-from .support import fixture_cases
+from .support import fixture_cases, parse
 
 PROV = {"source_file": "f.pdf", "source_sha256": "0" * 64, "parser_version": "1"}
 
@@ -166,7 +165,7 @@ class IsolationTests(StoreTestCase):
         for name, path in fixture_cases(provider):
             if name.startswith(("bad_", "notes_")) or path.name.startswith(("bad_", "notes_")):
                 continue
-            doc = PROVIDERS[provider].parse_text(path.read_text())
+            doc = parse(provider, path.read_text())
             for a in doc.accounts:
                 c = ctx(provider=provider, ref=a.account_ref or ref, source_type=doc.source_type,
                         account_type=a.account_type)

@@ -140,5 +140,65 @@ class Trading212CliTests(CliTestCase):
         self.assertIn("Mystery Transfer", out)
 
 
+class InvestEngineCliTests(CliTestCase):
+    """A CSV with one section per portfolio. Real file reading is used (no patching): the report
+    starts with a byte-order mark, which the adapter must cope with."""
+
+    def run_ie(self, *extra):
+        return self.run_cli("--account-type", "ISA", *extra, provider="investengine")
+
+    def test_three_portfolios_are_ingested_and_rerun_is_unchanged(self):
+        self.put("cash-statement.csv", "investengine/cash_statement_isa.txt")
+        rc, out = self.run_ie()
+        self.assertEqual(0, rc, out)
+        self.assertEqual(3, out.count("ADDED"), out)
+        self.assertEqual(3, out.count("[ISA]"), out)
+        self.assertNotIn("check:", out)                         # every transfer out has its transfer in
+        self.assertEqual(3, len((self.store / "AB_snapshots.csv").read_text().splitlines()[1:]))
+        kinds = [r.split(",")[5] for r in (self.store / "AB_transactions.csv").read_text().splitlines()[1:]]
+        self.assertEqual({"deposit": 1, "transfer": 4, "buy": 2}, {k: kinds.count(k) for k in set(kinds)})
+        first = self.snapshot_files()
+        rc, out = self.run_ie()
+        self.assertEqual(3, out.count("UNCHANGED"), out)
+        self.assertEqual(first, self.snapshot_files())
+
+    def test_account_type_must_be_supplied(self):
+        self.put("cash-statement.csv", "investengine/cash_statement_isa.txt")
+        rc, out = self.run_cli(provider="investengine")
+        self.assertEqual(2, rc)
+        self.assertIn("--account-type", out)
+        self.assertEqual({}, self.snapshot_files())
+
+    def test_a_bad_portfolio_is_rejected_without_blocking_the_others(self):
+        self.put("cash-statement.csv", "investengine/bad_unknown_activity.txt")
+        rc, out = self.run_ie()
+        self.assertEqual(2, rc)
+        self.assertEqual(2, out.count("ADDED"), out)
+        self.assertEqual(1, out.count("REJECTED"), out)
+        self.assertIn("Dividend Received", out)                 # the wording to add, shown by name
+        self.assertNotIn("check:", out)                         # no false transfer warnings from the rejected one
+        self.assertEqual(2, len((self.store / "AB_snapshots.csv").read_text().splitlines()[1:]))
+
+    def test_a_csv_of_the_wrong_kind_is_rejected(self):
+        self.put("something-else.csv", "investengine/bad_not_a_cash_statement.txt")
+        rc, out = self.run_ie()
+        self.assertEqual(2, rc)
+        self.assertIn("not an InvestEngine cash statement", out)
+        self.assertEqual({}, self.snapshot_files())
+
+    def test_unmatched_transfer_is_a_soft_warning(self):
+        self.put("cash-statement.csv", "investengine/notes_transfer_without_matching_leg.txt")
+        rc, out = self.run_ie()
+        self.assertEqual(0, rc, out)
+        self.assertIn("no matching transfer in", out)
+
+    def test_other_file_types_are_listed_not_parsed(self):
+        self.put("cash-statement.csv", "investengine/cash_statement_isa.txt")
+        (self.inbox / "valuation.pdf").write_bytes(b"%PDF")
+        rc, out = self.run_ie()
+        self.assertEqual(0, rc, out)
+        self.assertIn("IGNORED   valuation.pdf", out)
+
+
 if __name__ == "__main__":
     unittest.main()

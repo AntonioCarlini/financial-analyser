@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from statements_ingest.models import validate_account
+from statements_ingest.providers import PROVIDERS
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -24,6 +25,21 @@ def fixture_cases(provider: str | None = None):
             continue
         cases.extend((pdir.name, f) for f in sorted(pdir.glob("*.txt")))
     return cases
+
+
+# What --account-type ISA does on the command line, for providers whose reports don't say.
+FALLBACK_ACCOUNT_TYPE = "ISA"
+
+
+def parse(provider: str, text: str):
+    """Parse fixture text as the CLI would, including the --account-type fallback."""
+    cls = PROVIDERS[provider]
+    doc = cls.parse_text(text)
+    if getattr(cls, "needs_account_type", False):
+        for a in doc.accounts:
+            if a.account_type is None:
+                a.account_type = FALLBACK_ACCOUNT_TYPE
+    return doc
 
 
 def _conv(o):

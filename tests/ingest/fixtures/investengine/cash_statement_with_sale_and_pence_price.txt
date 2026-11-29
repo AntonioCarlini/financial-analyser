@@ -1,0 +1,17 @@
+﻿Cash Statement: 06 Apr 2021 - 28 Nov 2026 (Portfolio: Cash / Reference: IP10000001)
+Date,Activity,Credit,Debit,Balance
+06/04/21,Opening Balance,,,0
+01/05/24,Payment Received,6000.00,,6000.00
+01/05/24,Transfer out to portfolio IP10000002,,5000.00,1000.00
+01/05/24,Transfer out to portfolio IP10000003,,1000.00,0.00
+Cash Statement: 06 Apr 2021 - 28 Nov 2026 (Portfolio: Example Global Equity ETF / Reference: IP10000002)
+Date,Activity,Credit,Debit,Balance
+06/04/21,Opening Balance,,,0
+01/05/24,Transfer in from portfolio IP10000001,5000.00,,5000.00
+02/05/24,Purchase of 5.0000 Example Global Equity ETF @ 779.059034. External Ref = AA00000001,,3895.30,1104.70
+20/09/24,Sale of 2.0000 Example Global Equity ETF @ 800.000000. External Ref = AA00000003,1600.00,,2704.70
+Cash Statement: 06 Apr 2021 - 28 Nov 2026 (Portfolio: Example Pence Priced ETF / Reference: IP10000003)
+Date,Activity,Credit,Debit,Balance
+06/04/21,Opening Balance,,,0
+01/05/24,Transfer in from portfolio IP10000001,1000.00,,1000.00
+02/05/24,Purchase of 100.0000 Example Pence Priced ETF @ 450.00. External Ref = AA00000004,,450.00,550.00
