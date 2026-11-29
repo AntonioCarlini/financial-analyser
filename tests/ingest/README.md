@@ -24,7 +24,9 @@ Run:
 
 `fixtures/<provider>/NAME.txt` is synthetic text laid out like the extracted PDF text, with
 `NAME.expected.json` beside it. `<provider>` must be a key in `statements_ingest.providers.PROVIDERS`.
-Never put real statement text here.
+Never put real statement text here. For providers whose reports do not say what kind of
+account they are (`needs_account_type`), the tests apply `ISA`, as `--account-type ISA` would.
+Fixtures need not be PDF text: InvestEngine's are CSV.
 
 - `bad_*`        must be rejected
 - `notes_*`      must be accepted but raise soft check notes
