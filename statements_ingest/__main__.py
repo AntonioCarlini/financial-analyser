@@ -7,12 +7,12 @@ import re
 import sys
 from pathlib import Path
 
-from .models import validate_account
+from .models import ACCOUNT_TYPES, validate_account
 from .providers import PROVIDERS
 from .store import Store, StoreError, find_gaps, find_range_gaps
 
 
-def prepare(sf, acct, parser, person, label_override, ref_override):
+def prepare(sf, acct, parser, person, label_override, ref_override, type_override=None):
     """Cross-check hints against contents. Returns (account_ref, label, problems)."""
     problems = list(acct.warnings)
     ref = acct.account_ref or ref_override
@@ -20,13 +20,19 @@ def prepare(sf, acct, parser, person, label_override, ref_override):
         problems.append("no account reference in the statement; supply one with --account-ref")
     elif acct.account_ref and ref_override and acct.account_ref != ref_override:
         problems.append("account reference in the statement differs from --account-ref")
+    if acct.account_type is None and type_override is None:
+        problems.append("the report does not say what kind of account this is; supply --account-type")
+    elif acct.account_type and type_override and acct.account_type != type_override:
+        problems.append("account type in the statement differs from --account-type")
+    elif acct.account_type is None:
+        acct.account_type = type_override
     if sf.account_type and acct.account_type and acct.account_type != sf.account_type:
         problems.append(f"filename says {sf.account_type} but statement says {acct.account_type}")
     if sf.year is not None and acct.as_of and acct.as_of[:7] != f"{sf.year}-{sf.month:02d}":
         problems.append(f"filename says {sf.year}-{sf.month:02d} but statement says {acct.as_of[:7]}")
     if not problems:
         problems = validate_account(acct)
-    label = label_override or f"{parser.name.title()} {acct.account_type}"
+    label = label_override or acct.label or f"{parser.name.title()} {acct.account_type}"
     return ref, label, problems
 
 
@@ -38,9 +44,12 @@ def main(argv=None) -> int:
     ap.add_argument("--person", required=True, help="owner's initials, e.g. AB")
     ap.add_argument("--store-prefix", help="file name prefix (default: the person's initials). "
                     "Use one prefix for several people to keep them in the same files.")
-    ap.add_argument("--provider", required=True, choices=sorted(PROVIDERS))
+    ap.add_argument("--provider", default="freetrade", choices=sorted(PROVIDERS))
     ap.add_argument("--account-ref", help="account reference: used when a statement doesn't "
                     "print one, and checked against it when it does (single-account runs)")
+    ap.add_argument("--account-type", type=str.upper, choices=ACCOUNT_TYPES,
+                    help="GIA, ISA or PENSION, for reports that do not say (InvestEngine); "
+                         "checked against the report when it does")
     ap.add_argument("--account-label", help="free-text label stored with new rows")
     ap.add_argument("--allow-update", action="store_true",
                     help="overwrite stored data whose parsed content differs")
@@ -82,7 +91,7 @@ def main(argv=None) -> int:
             bad += 1
             continue
         for acct in doc.accounts:
-            ref, label, problems = prepare(sf, acct, parser, person, args.account_label, args.account_ref)
+            ref, label, problems = prepare(sf, acct, parser, person, args.account_label, args.account_ref, args.account_type)
             tag = f"{acct.account_type or '?'}"
             if problems:
                 print(f"REJECTED  {sf.path.name}  [{tag}]")

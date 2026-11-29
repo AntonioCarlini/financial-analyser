@@ -35,8 +35,8 @@ TOTAL_FIELDS = [
 ]
 TXN_FIELDS = [
     "provider", "person", "account_ref", "source_type", "timestamp", "kind", "raw_type",
-    "ticker", "isin", "quantity", "price", "price_currency", "fx_rate", "amount", "currency",
-    "fees", "fx_fee", "withholding_tax", "external_id", "seq",
+    "ticker", "isin", "instrument_name", "quantity", "price", "price_currency", "fx_rate",
+    "amount", "currency", "fees", "fx_fee", "withholding_tax", "counterparty", "external_id", "seq",
     "source_file", "source_sha256", "parser_version",
 ]
 DEC_FIELDS = {
@@ -91,7 +91,8 @@ def tkey(r):
 
 def xkey(r):
     return (r["provider"], r["person"], r["account_ref"], r["source_type"], r["timestamp"],
-            r["kind"], r["isin"] or r["ticker"], _norm(r["amount"]), r["external_id"], r["seq"])
+            r["kind"], r["isin"] or r["ticker"], r["instrument_name"], r["counterparty"],
+            _norm(r["amount"]), r["external_id"], r["seq"])
 
 
 class Store:
@@ -166,7 +167,8 @@ class Store:
 
         seen = defaultdict(int)
         for t in acct.transactions:
-            nat = (t.timestamp, t.kind, t.isin or t.ticker, _norm(t.amount), t.external_id)
+            nat = (t.timestamp, t.kind, t.isin or t.ticker, t.instrument_name, t.counterparty,
+                   _norm(t.amount), t.external_id)
             seen[nat] += 1
             row = {**base, **asdict(t), "seq": seen[nat], **prov}
             k, old = xkey(row), self.txns.get(xkey(row))

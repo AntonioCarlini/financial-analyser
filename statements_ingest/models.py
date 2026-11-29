@@ -24,7 +24,7 @@ _ALIASES = {"GIA": "GIA", "ISA": "ISA", "SIPP": "PENSION", "PENSION": "PENSION"}
 
 TRANSACTION_KINDS = (
     "deposit", "withdrawal", "free_shares", "dividend", "interest", "fee",
-    "buy", "sell", "corporate_action",
+    "buy", "sell", "corporate_action", "transfer",
 )
 
 PER_ITEM_TOLERANCE = Decimal("0.01")
@@ -75,6 +75,7 @@ class Transaction:
     raw_type: str                   # the provider's own wording
     ticker: str = ""
     isin: str = ""
+    instrument_name: str = ""           # for providers that give a name but no ticker or ISIN
     quantity: Decimal | None = None     # signed for buy/sell/corporate_action
     price: Decimal | None = None
     price_currency: str = ""
@@ -84,6 +85,7 @@ class Transaction:
     fees: Decimal | None = None         # exchange & government fees, account currency
     fx_fee: Decimal | None = None
     withholding_tax: Decimal | None = None
+    counterparty: str = ""              # transfers: the other portfolio's reference
     external_id: str = ""
     seq: int = 0                        # assigned by the store
 
@@ -92,6 +94,7 @@ class Transaction:
 class ParsedAccount:
     account_type: str | None = None     # canonical (GIA/ISA/PENSION) or None if unrecognised
     account_ref: str | None = None
+    label: str | None = None            # provider's own name for the account/portfolio, if it has one
     as_of: str | None = None            # date or UTC timestamp; None = no snapshot
     currency: str | None = None
     portfolio: Decimal | None = None

@@ -72,3 +72,19 @@ class ActivityStatementDiscoverer:
             else:
                 ignored.append((path, "filename does not match Activity-Statement*.pdf"))
         return files, ignored
+
+
+class CsvFileDiscoverer:
+    """Any .csv file in the directory. The adapter decides from the contents whether it is
+    a report it understands (a CSV of the wrong kind is rejected with a clear message)."""
+
+    PATTERN = re.compile(r".+\.csv$", re.I)
+
+    def discover(self, directory: Path):
+        files, ignored = [], []
+        for path in _candidates(directory):
+            if self.PATTERN.match(path.name):
+                files.append(SourceFile(path, "csv_report"))
+            else:
+                ignored.append((path, "not a .csv file"))
+        return files, ignored
