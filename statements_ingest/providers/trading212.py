@@ -32,6 +32,7 @@ from ..models import (ParsedAccount, ParsedDocument, ParseProblem, PeriodTotal,
 RAW_TYPE_KINDS = {
     "truelayer": "deposit",
     "free equity shares": "free_shares",
+    "interest on cash": "interest",
 }
 
 ISIN = r"[A-Z]{2}[A-Z0-9]{9}\d"

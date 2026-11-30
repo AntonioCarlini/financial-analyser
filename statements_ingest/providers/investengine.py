@@ -173,6 +173,7 @@ class InvestEngineParser:
     version = "1"
     coverage = "ranges"
     needs_account_type = True
+    portfolios_per_account = True   # one file holds several portfolios (pots) of one account
     discoverer = CsvFileDiscoverer()
 
     def read(self, path: Path) -> ParsedDocument:
