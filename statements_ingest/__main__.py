@@ -25,7 +25,7 @@ DATA_FILE_HINTS = ("account_ref in the data file", "account_type in the data fil
 
 
 def prepare(sf, acct, parser, person, label_override, ref_override, type_override=None,
-            hints=DIRECTORY_HINTS):
+            hints=DIRECTORY_HINTS, scheme_override=None):
     """Cross-check hints against contents. Returns (account_ref, label, problems).
 
     `hints` are the names used in messages for the two overrides (command-line
@@ -49,6 +49,12 @@ def prepare(sf, acct, parser, person, label_override, ref_override, type_overrid
         problems.append(f"filename says {sf.account_type} but statement says {acct.account_type}")
     if sf.year is not None and acct.as_of and acct.as_of[:7] != f"{sf.year}-{sf.month:02d}":
         problems.append(f"filename says {sf.year}-{sf.month:02d} but statement says {acct.as_of[:7]}")
+    if scheme_override is not None:
+        if acct.scheme is None:
+            problems.append("scheme_name is set in the data file, but this kind of document "
+                            "does not name a scheme")
+        elif " ".join(acct.scheme.split()).casefold() != " ".join(scheme_override.split()).casefold():
+            problems.append("scheme name in the statement differs from scheme_name in the data file")
     if not problems:
         problems = validate_account(acct)
     label = label_override or acct.label or f"{parser.name.title()} {acct.account_type}"
@@ -95,7 +101,7 @@ class Run:
 
     def ingest(self, sf, parser, person, label_override=None, ref_override=None,
                type_override=None, hints=DIRECTORY_HINTS, single_account=False,
-               window=(None, None)):
+               window=(None, None), scheme_override=None):
         """Read one file and add its account(s) to the store, printing one line per outcome."""
         try:
             doc = parser.read(sf.path)
@@ -120,7 +126,7 @@ class Run:
             return
         for acct in doc.accounts:
             ref, label, problems = prepare(sf, acct, parser, person, label_override,
-                                           ref_override, type_override, hints)
+                                           ref_override, type_override, hints, scheme_override)
             tag = f"{acct.account_type or '?'}"
             if problems:
                 print(f"REJECTED  {sf.path.name}  [{tag}]")
@@ -160,6 +166,8 @@ class Run:
 
 
 def print_gaps(store, parser, person):
+    if parser.coverage == "events":
+        return
     mine = lambda rows: [r for r in rows if r["provider"] == parser.name and r["person"] == person]
     if parser.coverage == "monthly":
         gaps = find_gaps(mine(store.snapshots.values()))
@@ -291,7 +299,7 @@ def run_data_file(ap, args):
             run.ingest(sf, parser, person, label_override=acct.name,
                        ref_override=acct.account_ref, type_override=acct.account_type,
                        hints=DATA_FILE_HINTS, single_account=True,
-                       window=(acct.opened, acct.closed))
+                       window=(acct.opened, acct.closed), scheme_override=acct.scheme_name)
     return run.finish(df.store_dir, df.store_prefix, args.dry_run, pairs)
 
 

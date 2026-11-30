@@ -12,6 +12,7 @@ The data file says where the statements are and what they are:
             account_ref: ACC-123          # optional
             opened: 2023-06-01            # optional
             closed: 2025-01-31            # optional
+            scheme_name: Pension Scheme   # optional; pensions only
             sources:
               - type: freetrade-statement
                 files: freetrade/GIA-Statement-*.pdf
@@ -71,7 +72,7 @@ class AccountSpec:
     opened: date | None
     closed: date | None
     sources: tuple[SourceSpec, ...]
-
+    scheme_name: str | None = None
 
 @dataclass(frozen=True)
 class DataFile:
@@ -120,7 +121,7 @@ PREFIX_RE = re.compile(r"[A-Za-z0-9_-]{1,30}")
 
 TOP_KEYS = {"store", "store_prefix", "people"}
 PERSON_KEYS = {"accounts"}
-ACCOUNT_KEYS = {"name", "account_type", "account_ref", "opened", "closed", "sources"}
+ACCOUNT_KEYS = {"name", "account_type", "account_ref", "scheme_name", "opened", "closed", "sources"}
 SOURCE_KEYS = {"type", "files"}
 
 
@@ -303,6 +304,10 @@ def load_data_file(
             if amap.get("account_ref") is not None:
                 account_ref = _text(amap["account_ref"], label, "account_ref", problems)
 
+            scheme_name = None
+            if amap.get("scheme_name") is not None:
+                scheme_name = _text(amap["scheme_name"], label, "scheme_name", problems)
+
             opened = _optional_date(amap.get("opened"), label, "opened", problems)
             closed = _optional_date(amap.get("closed"), label, "closed", problems)
             if opened and closed and opened > closed:
@@ -365,6 +370,7 @@ def load_data_file(
                     person=person, name=name, account_type=account_type,
                     account_ref=account_ref, opened=opened, closed=closed,
                     sources=tuple(sources),
+                    scheme_name=scheme_name,
                 ))
 
     # ---- store prefix: one prefix can hold several people ---------------

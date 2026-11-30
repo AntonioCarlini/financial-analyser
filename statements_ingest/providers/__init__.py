@@ -8,6 +8,7 @@ An adapter class needs:
     needs_account_type    # optional, default False: True if reports don't say GIA/ISA/PENSION
     read(path) -> ParsedDocument      # extract text from the file, then parse_text
     parse_text(text) -> ParsedDocument  # pure: needed by the test suite
+    coverage: str         # "monthly", "ranges" or "events" (no gap report)
 
 Two registries:
     PROVIDERS       provider name -> adapter; used by the single-directory command (--provider)
@@ -18,11 +19,14 @@ Two registries:
 from .freetrade import FreetradeParser
 from .investengine import InvestEngineParser
 from .trading212 import Trading212Parser
+from .scottishwidows import ScottishWidowsContractNoteParser
 
-PROVIDERS = {cls.name: cls for cls in (FreetradeParser, InvestEngineParser, Trading212Parser)}
+PROVIDERS = {cls.name: cls for cls in (FreetradeParser, InvestEngineParser,
+                                       ScottishWidowsContractNoteParser, Trading212Parser)}
 
 DOCUMENT_TYPES = {
     "freetrade-statement": FreetradeParser,
     "investengine-cash-statement": InvestEngineParser,
     "trading212-activity-statement": Trading212Parser,
+    "scottishwidows-contract-note": ScottishWidowsContractNoteParser,
 }

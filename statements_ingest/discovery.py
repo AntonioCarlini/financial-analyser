@@ -107,3 +107,19 @@ class CsvFileDiscoverer(Discoverer):
         if self.PATTERN.match(path.name):
             return SourceFile(path, "csv_report"), None
         return None, "not a .csv file"
+
+class ContractNoteDiscoverer(Discoverer):
+    """Files named like 2022-10-21-Contract-Note.pdf (or ...-Contract-Note-1.pdf for a second one
+    on the same day). Everything else, including a hand-renamed original, is ignored by name;
+    the adapter decides from the contents whether a file is a contract note."""
+
+    PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}-Contract-Note(?:-\d+)?\.pdf$", re.I)
+
+    def classify(self, path: Path):
+        if self.PATTERN.match(path.name):
+            return SourceFile(path, "contract_note"), None
+        return None, "filename does not match YYYY-MM-DD-Contract-Note[-N].pdf"
+
+    def sort_key(self, sf: SourceFile):
+        return sf.path.name      # the date leads the name, so this is date order
+

@@ -95,6 +95,7 @@ class ParsedAccount:
     account_type: str | None = None     # canonical (GIA/ISA/PENSION) or None if unrecognised
     account_ref: str | None = None
     label: str | None = None            # provider's own name for the account/portfolio, if it has one
+    scheme: str | None = None           # pension scheme name, where the document gives one; checked, never stored
     as_of: str | None = None            # date or UTC timestamp; None = no snapshot
     currency: str | None = None
     portfolio: Decimal | None = None
