@@ -15,7 +15,9 @@ One note is one page and looks like this (fixed wording; letters/digits vary):
     'Date and time order placed' represents ...
     'Transaction Time' represents ...
 
-Either section may be absent (at least one must be present) and each may hold several rows.
+Either section may be absent and each may hold several rows. A note with neither (seen once:
+the title, the Membership number, the scheme name and the 'Please note:' text only) is
+accepted and has no transactions; the CLI reports it as EMPTY and stores nothing.
 
 What a note contributes: transactions only (no snapshot, no positions, no period totals).
 
@@ -35,8 +37,14 @@ Soft notes: ISIN check digit; units x price against the amount (buy: amount inve
 charges, assumed to equal units x price; sell: amount raised after charges, assumed to equal
 units x price less charges; price in pounds or pence settled by arithmetic).
 
-Page count: extract_text joins pages with a form feed, and parse_text rejects any text with
-more than one page (covering letters etc.), so parse_text stays pure.
+Pages: extract_text joins pages with a PAGE_BREAK line (a visible marker survives any
+re-flowing of the text, a form feed does not), so parse_text stays pure. Exactly one page
+must start with 'Contract note for'. A long note runs onto following pages (with four rows the
+'Please note:' text moves to page 2): pages after the first are read as part of the note until
+the whole 'Please note:' text has been seen. Pages outside the note (a covering letter before
+it, a footnote page) are ignored and reported as a soft note, unless one of them holds a
+buy/sell sentence or a transaction row, in which case the file is rejected rather than
+silently dropping data.
 """
 from __future__ import annotations
 
@@ -64,6 +72,8 @@ ROW_RE = re.compile(
     rf"(?P<units>{NUM}) (?P<price>{NUM}) £(?P<charges>{NUM}) £(?P<amount>{NUM})$")
 
 PLEASE_NOTE = "Please note:"
+PAGE_BREAK = "--- page break ---"
+STRAY_RE = re.compile(r"^The following (?:buy|sell) transaction")
 EXPECTED_TAIL = " ".join((
     PLEASE_NOTE,
     "'Date and time order placed' represents when your trade is submitted by "
@@ -91,6 +101,26 @@ def normalise(line: str) -> str:
 def need(condition: bool, what: str) -> None:
     if not condition:
         raise ParseProblem(what)
+
+
+def split_pages(text: str) -> list[list[str]]:
+    """Normalised, non-blank lines of each page. Pages are separated by PAGE_BREAK lines."""
+    pages, current = [], []
+    for ln in (normalise(x) for x in text.splitlines()):
+        if ln == PAGE_BREAK:
+            pages.append(current)
+            current = []
+        elif ln:
+            current.append(ln)
+    pages.append(current)
+    return pages
+
+
+def tail_complete(lines: list[str]) -> bool:
+    """True once the whole 'Please note:' text (and anything after it) has been seen."""
+    if PLEASE_NOTE not in lines:
+        return False
+    return " ".join(lines[lines.index(PLEASE_NOTE):]).startswith(EXPECTED_TAIL)
 
 
 def dec(s: str) -> Decimal:
@@ -189,10 +219,12 @@ def fill(acct: ParsedAccount, lines: list[str]) -> None:
         day = long_date(m["date"])
         pos, rows = read_section(lines, pos + 1, kind, day, acct)
         sections[kind] = (day, rows)
-    need(sections, "no buy or sell section")
-    need(len({day for day, _ in sections.values()}) == 1, "the buy and sell sections are dated differently")
+    need(len({day for day, _ in sections.values()}) <= 1, "the buy and sell sections are dated differently")
     need(pos < len(lines), "the 'Please note:' text is missing")
-    need(" ".join(lines[pos:]) == EXPECTED_TAIL, "the text from 'Please note:' on is not the expected wording")
+    rest = " ".join(lines[pos:])
+    need(rest.startswith(EXPECTED_TAIL), "the text from 'Please note:' on is not the expected wording")
+    extra = rest[len(EXPECTED_TAIL):].strip()
+    need(not extra, f"unexpected text after the 'Please note:' wording: {masked(extra)[:80]!r}")
 
     for _, rows in sections.values():
         acct.transactions.extend(rows)
@@ -203,7 +235,7 @@ def fill(acct: ParsedAccount, lines: list[str]) -> None:
 
 class ScottishWidowsContractNoteParser:
     name = "scottishwidows"       # stored in every row: never rename
-    version = "1"
+    version = "3"
     coverage = "events"           # notes are events: no gap report is possible
     needs_account_type = False    # the sentences say 'Group Personal Pension'
     discoverer = ContractNoteDiscoverer()
@@ -215,22 +247,33 @@ class ScottishWidowsContractNoteParser:
     def extract_text(path: Path) -> str:
         import pdfplumber                       # imported here so the tests do not need it
         with pdfplumber.open(path) as pdf:
-            return "\f".join((page.extract_text() or "") for page in pdf.pages)
+            return ("\n" + PAGE_BREAK + "\n").join((page.extract_text() or "") for page in pdf.pages)
 
     @staticmethod
     def parse_text(text: str) -> ParsedDocument:
         doc = ParsedDocument(source_type="contract_note")
-        pages = text.split("\f")
-        if len(pages) > 1:      # counted raw: a scanned covering letter has no text but is a page
-            doc.warnings.append(f"the document has {len(pages)} pages; only single-page "
-                                "contract notes are accepted")
+        pages = split_pages(text)
+        note_pages = [i for i, p in enumerate(pages) if p and TITLE_RE.match(p[0])]
+        if not note_pages:
+            doc.warnings.append("not a Scottish Widows contract note: no page starts with "
+                                "'Contract note for'")
             return doc
-        lines = [ln for ln in (normalise(x) for x in pages[0].splitlines()) if ln]
-        if not lines or not TITLE_RE.match(lines[0]):
-            doc.warnings.append("not a Scottish Widows contract note: no 'Contract note for' title")
+        if len(note_pages) > 1:
+            doc.warnings.append(f"{len(note_pages)} pages start a contract note; expected one")
+            return doc
+        first = last = note_pages[0]
+        lines = list(pages[first])
+        while not tail_complete(lines) and last + 1 < len(pages):
+            last += 1                       # the note runs on: read the next page as part of it
+            lines += pages[last]
+        others = [p for i, p in enumerate(pages) if not first <= i <= last]
+        if any(STRAY_RE.match(ln) or ROW_RE.match(ln) for p in others for ln in p):
+            doc.warnings.append("a page outside the contract note holds buy or sell transactions")
             return doc
         acct = ParsedAccount(account_type="PENSION", currency="GBP")
         doc.accounts.append(acct)
+        if others:
+            acct.notes.append(f"{len(others)} other page(s) ignored: no contract-note content")
         try:
             fill(acct, lines)
         except ParseProblem as e:

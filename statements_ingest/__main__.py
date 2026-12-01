@@ -134,6 +134,14 @@ class Run:
                     print(f"            {p}")
                 self.bad += 1
                 continue
+            if not (acct.transactions or acct.positions or acct.totals or acct.as_of):
+                self.tally["EMPTY"] = self.tally.get("EMPTY", 0) + 1
+                print(f"{'EMPTY':<9} {sf.path.name}  [{tag}]  no transactions")
+                for n in acct.notes:
+                    print(f"            check: {n}")
+                    self.check_warnings += 1
+                continue
+
             ctx = {"provider": parser.name, "person": person, "account_ref": ref,
                    "account_type": acct.account_type, "account_label": label,
                    "source_type": doc.source_type}
