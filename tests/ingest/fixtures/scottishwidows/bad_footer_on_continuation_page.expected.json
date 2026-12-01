@@ -1,0 +1,27 @@
+{
+  "accounts": [
+    {
+      "account_ref": "TS1234567",
+      "account_type": "PENSION",
+      "as_of": null,
+      "cash": null,
+      "currency": "GBP",
+      "holdings": null,
+      "label": null,
+      "notes": [],
+      "period_end": null,
+      "period_start": null,
+      "portfolio": null,
+      "positions": [],
+      "problems": [],
+      "scheme": "Example Group Pension Scheme",
+      "totals": [],
+      "transactions": [],
+      "warnings": [
+        "unexpected text after the 'Please note:' wording: 'XXXX 9 XX 9'"
+      ]
+    }
+  ],
+  "source_type": "contract_note",
+  "warnings": []
+}

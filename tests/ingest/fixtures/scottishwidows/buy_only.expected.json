@@ -1,0 +1,46 @@
+{
+  "accounts": [
+    {
+      "account_ref": "TS1234567",
+      "account_type": "PENSION",
+      "as_of": null,
+      "cash": null,
+      "currency": "GBP",
+      "holdings": null,
+      "label": null,
+      "notes": [],
+      "period_end": null,
+      "period_start": null,
+      "portfolio": null,
+      "positions": [],
+      "problems": [],
+      "scheme": "Example Group Pension Scheme",
+      "totals": [],
+      "transactions": [
+        {
+          "amount": "-15.24",
+          "counterparty": "",
+          "currency": "GBP",
+          "external_id": "100000001",
+          "fees": "0.15",
+          "fx_fee": null,
+          "fx_rate": null,
+          "instrument_name": "Example Global Equity Fund 3",
+          "isin": "GB00TESTAAA0",
+          "kind": "buy",
+          "price": "1.2345",
+          "price_currency": "GBP",
+          "quantity": "12.3456",
+          "raw_type": "Buy",
+          "seq": 0,
+          "ticker": "",
+          "timestamp": "2022-10-21T17:50:00Z",
+          "withholding_tax": null
+        }
+      ],
+      "warnings": []
+    }
+  ],
+  "source_type": "contract_note",
+  "warnings": []
+}

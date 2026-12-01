@@ -1,0 +1,27 @@
+{
+  "accounts": [
+    {
+      "account_ref": null,
+      "account_type": "PENSION",
+      "as_of": null,
+      "cash": null,
+      "currency": "GBP",
+      "holdings": null,
+      "label": null,
+      "notes": [],
+      "period_end": null,
+      "period_start": null,
+      "portfolio": null,
+      "positions": [],
+      "problems": [],
+      "scheme": null,
+      "totals": [],
+      "transactions": [],
+      "warnings": [
+        "expected 'Membership number:' on the line after the title"
+      ]
+    }
+  ],
+  "source_type": "contract_note",
+  "warnings": []
+}

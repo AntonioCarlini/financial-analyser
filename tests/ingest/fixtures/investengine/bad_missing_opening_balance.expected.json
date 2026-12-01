@@ -14,6 +14,7 @@
       "portfolio": null,
       "positions": [],
       "problems": [],
+      "scheme": null,
       "totals": [
         {
           "amount": "0",
@@ -99,6 +100,7 @@
       "portfolio": null,
       "positions": [],
       "problems": [],
+      "scheme": null,
       "totals": [],
       "transactions": [],
       "warnings": [
@@ -119,6 +121,7 @@
       "portfolio": null,
       "positions": [],
       "problems": [],
+      "scheme": null,
       "totals": [
         {
           "amount": "0",

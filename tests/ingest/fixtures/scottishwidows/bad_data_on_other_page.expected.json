@@ -1,0 +1,7 @@
+{
+  "accounts": [],
+  "source_type": "contract_note",
+  "warnings": [
+    "a page outside the contract note holds buy or sell transactions"
+  ]
+}

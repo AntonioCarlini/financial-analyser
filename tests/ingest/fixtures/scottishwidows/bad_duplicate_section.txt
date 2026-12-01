@@ -1,0 +1,16 @@
+Contract note for TESTPERSONONE
+Membership number: TS1234567
+Example Group Pension Scheme
+The following buy transaction(s) for your Group Personal Pension were completed on 21 October 2022.
+Order Investment ISIN Date and time Transaction Number Price Charges Amount
+ID order placed time of units / invested
+shares after charges
+100000001 Example Global Equity Fund 3 GB00TESTAAA0 21 Oct 2022 04:02 18:50 12.3456 1.2345 £0.15 £15.24
+The following buy transaction(s) for your Group Personal Pension were completed on 21 October 2022.
+Order Investment ISIN Date and time Transaction Number Price Charges Amount
+ID order placed time of units / invested
+shares after charges
+100000011 Example Property Fund GB00TESTCCC8 21 Dec 2022 04:02 18:51 98.7650 0.9876 £0.20 £97.54
+Please note:
+'Date and time order placed' represents when your trade is submitted by Scottish Widows to the Fund Manager.
+'Transaction Time' represents the time on the date the transaction took place when your trade details are received back from the Fund Manager.

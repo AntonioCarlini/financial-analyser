@@ -1,0 +1,46 @@
+{
+  "accounts": [
+    {
+      "account_ref": "TS1234567",
+      "account_type": "PENSION",
+      "as_of": null,
+      "cash": null,
+      "currency": "GBP",
+      "holdings": null,
+      "label": null,
+      "notes": [],
+      "period_end": null,
+      "period_start": null,
+      "portfolio": null,
+      "positions": [],
+      "problems": [],
+      "scheme": "Example Group Pension Scheme",
+      "totals": [],
+      "transactions": [
+        {
+          "amount": "14.2",
+          "counterparty": "",
+          "currency": "GBP",
+          "external_id": "100000002",
+          "fees": "0.1",
+          "fx_fee": null,
+          "fx_rate": null,
+          "instrument_name": "Example Cautious Managed Fund 2",
+          "isin": "GB00TESTBBB4",
+          "kind": "sell",
+          "price": "1.3",
+          "price_currency": "GBP",
+          "quantity": "-11",
+          "raw_type": "Sell",
+          "seq": 0,
+          "ticker": "",
+          "timestamp": "2022-10-21T17:50:00Z",
+          "withholding_tax": null
+        }
+      ],
+      "warnings": []
+    }
+  ],
+  "source_type": "contract_note",
+  "warnings": []
+}

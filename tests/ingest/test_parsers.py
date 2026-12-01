@@ -56,7 +56,7 @@ class ContractTests(unittest.TestCase):
         for name, cls in PROVIDERS.items():
             with self.subTest(provider=name):
                 self.assertEqual(name, cls.name)
-                self.assertIn(cls.coverage, ("monthly", "ranges"))
+                self.assertIn(cls.coverage, ("monthly", "ranges", "events"))
                 self.assertTrue(cls.version)
                 self.assertTrue(callable(getattr(cls, "parse_text", None)), "adapters must expose parse_text")
                 self.assertTrue(hasattr(cls.discoverer, "discover"))
@@ -92,7 +92,10 @@ class ContractTests(unittest.TestCase):
                 for a in doc.accounts:
                     self.assertIn(a.account_type, ACCOUNT_TYPES)
                     self.assertTrue(a.account_ref or provider == "freetrade", "account_ref missing")
-                    self.assertRegex(a.as_of, ISO_AS_OF)
+                    if PROVIDERS[provider].coverage == "events":
+                        self.assertIsNone(a.as_of)      # events only: no snapshot
+                    else:
+                        self.assertRegex(a.as_of, ISO_AS_OF)
                     self.assertRegex(a.currency, CCY)
                     if a.period_start or a.period_end:
                         self.assertRegex(a.period_start, ISO_TS)

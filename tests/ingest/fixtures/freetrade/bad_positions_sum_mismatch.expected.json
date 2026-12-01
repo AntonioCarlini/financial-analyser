@@ -41,6 +41,7 @@
       "problems": [
         "sum of positions differs from total holdings by -1500.00"
       ],
+      "scheme": null,
       "totals": [],
       "transactions": [],
       "warnings": []

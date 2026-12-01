@@ -51,6 +51,7 @@
         }
       ],
       "problems": [],
+      "scheme": null,
       "totals": [
         {
           "amount": "5000",
@@ -281,6 +282,7 @@
       "portfolio": "10",
       "positions": [],
       "problems": [],
+      "scheme": null,
       "totals": [
         {
           "amount": "10",

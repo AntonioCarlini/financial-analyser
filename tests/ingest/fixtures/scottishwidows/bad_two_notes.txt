@@ -1,0 +1,33 @@
+Contract note for TESTPERSONONE
+Membership number: TS1234567
+Example Group Pension Scheme
+The following buy transaction(s) for your Group Personal Pension were completed on 21 October 2022.
+Order Investment ISIN Date and time Transaction Number Price Charges Amount
+ID order placed time of units / invested
+shares after charges
+100000001 Example Global Equity Fund 3 GB00TESTAAA0 21 Oct 2022 04:02 18:50 12.3456 1.2345 £0.15 £15.24
+The following sell transaction(s) for your Group Personal Pension were completed on 21 October 2022.
+Order Investment ISIN Date and time Transaction Number Price Charges Amount raised
+ID order placed time of units / after charges
+shares
+100000002 Example Cautious Managed Fund 2 GB00TESTBBB4 21 Oct 2022 04:01 18:50 11.0000 1.3000 £0.10 £14.20
+Please note:
+'Date and time order placed' represents when your trade is submitted by Scottish Widows to the Fund Manager.
+'Transaction Time' represents the time on the date the transaction took place when your trade details are received back from the Fund Manager.
+--- page break ---
+Contract note for TESTPERSONONE
+Membership number: TS1234567
+Example Group Pension Scheme
+The following buy transaction(s) for your Group Personal Pension were completed on 21 October 2022.
+Order Investment ISIN Date and time Transaction Number Price Charges Amount
+ID order placed time of units / invested
+shares after charges
+100000001 Example Global Equity Fund 3 GB00TESTAAA0 21 Oct 2022 04:02 18:50 12.3456 1.2345 £0.15 £15.24
+The following sell transaction(s) for your Group Personal Pension were completed on 21 October 2022.
+Order Investment ISIN Date and time Transaction Number Price Charges Amount raised
+ID order placed time of units / after charges
+shares
+100000002 Example Cautious Managed Fund 2 GB00TESTBBB4 21 Oct 2022 04:01 18:50 11.0000 1.3000 £0.10 £14.20
+Please note:
+'Date and time order placed' represents when your trade is submitted by Scottish Widows to the Fund Manager.
+'Transaction Time' represents the time on the date the transaction took place when your trade details are received back from the Fund Manager.

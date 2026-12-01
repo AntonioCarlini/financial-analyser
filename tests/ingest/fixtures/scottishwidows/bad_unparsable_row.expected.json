@@ -1,0 +1,27 @@
+{
+  "accounts": [
+    {
+      "account_ref": "TS1234567",
+      "account_type": "PENSION",
+      "as_of": null,
+      "cash": null,
+      "currency": "GBP",
+      "holdings": null,
+      "label": null,
+      "notes": [],
+      "period_end": null,
+      "period_start": null,
+      "portfolio": null,
+      "positions": [],
+      "problems": [],
+      "scheme": "Example Group Pension Scheme",
+      "totals": [],
+      "transactions": [],
+      "warnings": [
+        "buy row 1: unrecognised line '999999999 XXXXXXX XXXXXX XXXXXX XXXX 9 XX99XXXXXXX9 99 XXX 9999 99:99 99:99 99.9999 9.9999 9.99 \u00a399.99'"
+      ]
+    }
+  ],
+  "source_type": "contract_note",
+  "warnings": []
+}

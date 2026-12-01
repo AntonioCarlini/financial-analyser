@@ -204,6 +204,29 @@ class DataFileTests(unittest.TestCase):
         for p in self.problems(GOOD.replace("freetrade-statement", "freetrade")):
             self.assertNotIn("SECRET", p)
 
+    def with_scheme(self, value):
+        """GOOD, with scheme_name added to the first account (Freetrade GIA)."""
+        return GOOD.replace("        account_ref: ACC-123\n",
+                            f"        account_ref: ACC-123\n        scheme_name: {value}\n")
 
+    def test_scheme_name_is_optional_and_defaults_to_none(self):
+        df = self.load()
+        self.assertEqual([a.scheme_name for a in df.accounts], [None, None, None])
+
+    def test_scheme_name_is_carried_on_the_account_and_stripped(self):
+        df = self.load(self.with_scheme('"  Example Scheme  "'))
+        self.assertEqual(df.accounts[0].scheme_name, "Example Scheme")
+        self.assertIsNone(df.accounts[1].scheme_name)
+
+    def test_scheme_name_that_is_not_text_is_rejected(self):
+        for bad in ("123", "yes", '""'):
+            with self.subTest(bad):
+                found = self.problems(self.with_scheme(bad))
+                self.assertTrue(any("'scheme_name' must be non-empty text" in p for p in found), found)
+
+    def test_a_blank_scheme_name_is_treated_as_absent(self):
+        df = self.load(self.with_scheme(""))          # YAML null, like a blank account_ref
+        self.assertIsNone(df.accounts[0].scheme_name)
+        
 if __name__ == "__main__":
     unittest.main()

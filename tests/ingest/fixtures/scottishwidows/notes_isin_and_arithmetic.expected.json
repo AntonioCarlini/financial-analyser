@@ -1,0 +1,69 @@
+{
+  "accounts": [
+    {
+      "account_ref": "TS1234567",
+      "account_type": "PENSION",
+      "as_of": null,
+      "cash": null,
+      "currency": "GBP",
+      "holdings": null,
+      "label": null,
+      "notes": [
+        "buy row 1: the ISIN check digit is wrong",
+        "buy row 2: units x price does not match the amount"
+      ],
+      "period_end": null,
+      "period_start": null,
+      "portfolio": null,
+      "positions": [],
+      "problems": [],
+      "scheme": "Example Group Pension Scheme",
+      "totals": [],
+      "transactions": [
+        {
+          "amount": "-15.24",
+          "counterparty": "",
+          "currency": "GBP",
+          "external_id": "100000030",
+          "fees": "0.15",
+          "fx_fee": null,
+          "fx_rate": null,
+          "instrument_name": "Example Global Equity Fund 3",
+          "isin": "GB00TESTAAA1",
+          "kind": "buy",
+          "price": "1.2345",
+          "price_currency": "GBP",
+          "quantity": "12.3456",
+          "raw_type": "Buy",
+          "seq": 0,
+          "ticker": "",
+          "timestamp": "2022-10-21T17:50:00Z",
+          "withholding_tax": null
+        },
+        {
+          "amount": "-99.99",
+          "counterparty": "",
+          "currency": "GBP",
+          "external_id": "100000031",
+          "fees": "0.1",
+          "fx_fee": null,
+          "fx_rate": null,
+          "instrument_name": "Example Property Fund",
+          "isin": "GB00TESTCCC8",
+          "kind": "buy",
+          "price": "1",
+          "price_currency": "",
+          "quantity": "10",
+          "raw_type": "Buy",
+          "seq": 0,
+          "ticker": "",
+          "timestamp": "2022-10-21T17:50:00Z",
+          "withholding_tax": null
+        }
+      ],
+      "warnings": []
+    }
+  ],
+  "source_type": "contract_note",
+  "warnings": []
+}

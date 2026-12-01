@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 from statements_ingest import __main__ as cli
-from statements_ingest.discovery import CsvFileDiscoverer
+from statements_ingest.discovery import CsvFileDiscoverer, SourceFile
 from statements_ingest.models import ParsedAccount, ParsedDocument, Transaction
 from statements_ingest.providers import DOCUMENT_TYPES, PROVIDERS
 
@@ -244,6 +244,37 @@ class CliDataFileTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("--store", err)
 
+class SchemeCheckInPrepare(unittest.TestCase):
+    """prepare() compares the scheme a document names with scheme_name from the data file."""
 
+    def problems(self, document_scheme, scheme_override):
+        acct = build(ParsedAccount, account_type="PENSION", account_ref="R1",
+                     as_of="2024-03-31", currency="GBP", scheme=document_scheme)
+        sf = SourceFile(Path("x.csv"), "toy_report")
+        _ref, _label, problems = cli.prepare(
+            sf, acct, ToyParser(), "AB", "Label", None, None,
+            cli.DATA_FILE_HINTS, scheme_override)
+        return problems
+
+    def test_no_scheme_name_means_no_check(self):
+        self.assertEqual(self.problems("Some Scheme", None), [])
+        self.assertEqual(self.problems(None, None), [])
+
+    def test_match_ignores_case_and_spacing(self):
+        self.assertEqual(self.problems("Example  Group Pension Scheme", "example group PENSION scheme"), [])
+
+    def test_mismatch_rejects_without_quoting_either_name(self):
+        found = self.problems("Document Scheme", "Data File Scheme")
+        self.assertEqual(len(found), 1)
+        self.assertIn("scheme name in the statement differs from scheme_name", found[0])
+        for name in ("Document Scheme", "Data File Scheme"):
+            self.assertNotIn(name, found[0])
+
+    def test_scheme_name_for_a_document_that_names_no_scheme_is_rejected(self):
+        found = self.problems(None, "Data File Scheme")
+        self.assertEqual(len(found), 1)
+        self.assertIn("does not name a scheme", found[0])
+        self.assertNotIn("Data File Scheme", found[0])
+        
 if __name__ == "__main__":
     unittest.main()
