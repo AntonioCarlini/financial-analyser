@@ -1,0 +1,52 @@
+----- PAGE -----
+        Account Name             Account No Sort Code Page No
+         ALICE EXAMPLE           12345678  01-02  -03 1 of 3
+         BOB EXAMPLE
+                                              Primary Savings Account
+                                              Summary
+                                              Statement Date        27 FEB 2026
+
+        1 EXAMPLE ROAD                        Period Covered  31 JAN 2026 to 27 FEB 2026
+        EXAMPLETOWN                           Previous Balance         £100.00
+        AB1 2CD
+                                              Paid In                £1,500.00
+                                              Withdrawn                £700.25
+                                              New Balance              £899.75
+                      Welcome   to your NatWest  Statement
+        Why file and store your statements when we can do it for you? Manage your statements online at www.natwest.com
+        If you have changed your address, telephone number, email address or occupation, please let us kn  ow.
+         Interest rate: 1.29% Gross / 1.30% AER
+        Date   Description                       Paid In(£) Withdrawn(£) Balance(£)
+        31 JAN 2026 BROUGHT FORWARD                                  100.00
+        01 FEB OnLine Transaction EXAMPLE EMPLOYER LTD PAYROLL
+               FEB REF 0001 FP 31/01/26 10 1234567890123456  0X  1,000.00  1,100.00
+               OnLine Transaction EXAMPLE SHOP LTD
+               ORDER 42 FP 01/02/26 11 1234567890123457  0X     200.25     899.75
+        10 FEB OnLine Transaction FRIEND ONE
+               GIFT FP 10/02/26 09 1234567890123458  0X        500.00   1,399.75
+        27 FEB OnLine Transaction FRIEND TWO REPAY FP 27/02/26 09 1234567890123459  0X  500.00  899.75
+        National Westminster Bank Plc. Registered in England and Wales No. 929027. Registered Office: 250 Bishopsgate, London EC2M 4AA.
+         Authorised by the Prudential Regulation Authority and regulated by the Financial Conduct Authority.
+                                                                RETSTMT - V26.1 04/02/26
+----- PAGE -----
+        Account Name             Account No Sort Code Page No
+         ALICE EXAMPLE           12345678  01-02  -03 2 of 3
+         BOB EXAMPLE
+        The current interest rates for this account are shown below
+        Interest Rates
+        The interest rate that actually applies depends on the amount deposited in your account at the time
+              £1 - £24,999            1.30% AER 1.29% Gross rate p.a. 1.29% Net rate p.a.
+              £25,000 - £99,999       1.70% AER 1.69% Gross rate p.a. 1.69% Net rate p.a.
+              £100,000 - £249,999     1.95% AER 1.93% Gross rate p.a. 1.93% Net rate p.a.
+        Tax-free. We pay all savings interest without the deduction of tax.
+----- PAGE -----
+        Account Name             Account No Sort Code Page No
+         ALICE EXAMPLE           12345678  01-02  -03 3 of 3
+         BOB EXAMPLE
+        Statement Abbreviations
+         N-S TRN FEE = Non Sterling Transaction Fee
+         VRATE = Variable Payment Scheme Exchange Rate
+        OD = Overdrawn
+        How to contact us
+         24hr Lost/Stolen Cards:  0370 600 0459
+        National Westminster Bank Plc. Registered in England and Wales No. 929027.
