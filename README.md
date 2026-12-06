@@ -15,18 +15,24 @@ tools, but nothing consumes it yet.
 ## Repository layout
 
 ```
+docs/                                documentation and examples
+
+extractors/                          standalone scripts: statement PDFs -> CSV for the analyser
+tests/extractors/                    tests for the extractors (see README.extractors.md)
+
 financial_statement_analyser/        analyser package (core, loaders, validators)
+
 financial-statement-analyser.py      analyser: main script
 financial-statement-analyser-control-file-checker.py
                                      analyser: strict validator for control.yaml
 find-specified-transactions.py       analyser: find transactions above/below a threshold
 
-statements_ingest/                   ingester package (providers, store, CLI)
 inspect_pdf.py                       look at a PDF's metadata and text layer (masked output available)
 
+statements_ingest/                   ingester package (providers, store, CLI)
 tests/ingest/                        tests for the ingester (see its README)
+
 scripts/                             helper scripts
-docs/                                documentation and examples
 ```
 
 Each component's README says how to run it and what it needs. In outline:
