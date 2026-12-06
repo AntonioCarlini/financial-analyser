@@ -50,6 +50,7 @@ will also run them). Each area keeps its tests and fixtures in its own directory
 ```
 python -m unittest discover -s tests -t .            # everything
 python -m unittest discover -s tests/ingest -t .     # just the statement ingester
+python -m unittest discover -s tests/extractors -t .  # just the extractors
 ```
 
 The `-t .`: it stops `tests/` from shadowing real packages on the import path.
