@@ -29,6 +29,9 @@ find-specified-transactions.py       analyser: find transactions above/below a t
 
 inspect_pdf.py                       look at a PDF's metadata and text layer (masked output available)
 
+scripts/                             small permanent tools, such as `inspect_pdf.py`. See [README.scripts.md](README.scripts.md).
+tests/scripts/                       tests for those tools
+
 statements_ingest/                   ingester package (providers, store, CLI)
 tests/ingest/                        tests for the ingester (see its README)
 
