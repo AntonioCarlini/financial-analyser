@@ -38,8 +38,12 @@ scripts/                             helper scripts
 Each component's README says how to run it and what it needs. In outline:
 
 - Python 3.12 (what the code is developed on).
-- The ingester needs `pdfplumber` to read real PDFs: `pip install pdfplumber`. Its tests
-  need nothing extra.
+- Install the Python dependencies with `pip install -r requirements.txt`. That covers
+  `pdfplumber` (pinned, because the extractors depend on its text layout output),
+  `pypdf` and `PyYAML`.
+- To run the tests, use `pip install -r requirements-dev.txt` instead. It includes
+  everything above, plus `reportlab`, which is used only to regenerate the synthetic
+  PDF fixtures.
 
 ## Tests
 

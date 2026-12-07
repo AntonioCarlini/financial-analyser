@@ -1,0 +1,4 @@
+# requirements.txt
+pdfplumber==0.11.10
+pypdf
+PyYAML
