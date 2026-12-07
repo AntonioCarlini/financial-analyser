@@ -145,85 +145,84 @@ def is_credit(description):
 
 
 def extract_transactions(pdf_file):
-
-    lines = []
-
     with pdfplumber.open(pdf_file) as pdf:
+        texts = [page.extract_text() for page in pdf.pages]
+    return parse_pages(texts)
 
-        statement_date = None
 
-        for page in pdf.pages:
+def parse_pages(page_texts):
+    """Parse the extracted text of each page: (statement_date, rows)."""
+    lines = []
+    statement_date = None
 
-            text = page.extract_text()
+    for text in page_texts:
+        if not text:
+            continue
 
-            if not text:
+        if statement_date is None:
+            statement_date = parse_statement_date(text)
+
+        for line in text.splitlines():
+            line = line.strip()
+
+            if not is_transaction_line(line):
                 continue
 
-            if statement_date is None:
-                statement_date = parse_statement_date(text)
+            if "STATEMENT TOTALS" in line:
+                continue
 
-            for line in text.splitlines():
-                line = line.strip()
+            m = TRANSACTION_RE.match(line)
 
-                if not is_transaction_line(line):
-                    continue
+            if not m:
+                continue
 
-                if "STATEMENT TOTALS" in line:
-                    continue
+            posting_text = m.group("posting")
+            body = m.group("body")
+            amount_text = m.group("amount")
 
-                m = TRANSACTION_RE.match(line)
+            transaction_date = ""
 
-                if not m:
-                    continue
+            m2 = ON_DATE_RE.match(body)
 
-                posting_text = m.group("posting")
-                body = m.group("body")
-                amount_text = m.group("amount")
-
-                transaction_date = ""
-
-                m2 = ON_DATE_RE.match(body)
-
-                if m2:
-                    description = m2.group("description")
-                    transaction_date = parse_partial_date(
-                        m2.group("trans"),
-                        statement_date,
-                    ).isoformat()
-                else:
-                    description = body
-
-                posting_date = parse_partial_date(
-                    posting_text,
+            if m2:
+                description = m2.group("description")
+                transaction_date = parse_partial_date(
+                    m2.group("trans"),
                     statement_date,
-                )
+                ).isoformat()
+            else:
+                description = body
 
-                amount = float(amount_text.replace(",", ""))
+            posting_date = parse_partial_date(
+                posting_text,
+                statement_date,
+            )
 
-                credit = ""
-                debit = ""
+            amount = float(amount_text.replace(",", ""))
 
-                if is_credit(description):
-                    credit = f"{amount:.2f}"
-                else:
-                    debit = f"{amount:.2f}"
+            credit = ""
+            debit = ""
 
-                lines.append(
-                    {
-                        "statement_date": statement_date,
-                        "posting_date": posting_date.isoformat(),
-                        "transaction_date": transaction_date,
-                        "description": description,
-                        "credit": credit,
-                        "debit": debit,
-                    }
-                )
+            if is_credit(description):
+                credit = f"{amount:.2f}"
+            else:
+                debit = f"{amount:.2f}"
+
+            lines.append(
+                {
+                    "statement_date": statement_date,
+                    "posting_date": posting_date.isoformat(),
+                    "transaction_date": transaction_date,
+                    "description": description,
+                    "credit": credit,
+                    "debit": debit,
+                }
+            )
 
     if statement_date is None:
-        raise ValueError(f"{pdf_file}: no statement date found")
+        raise ValueError("no statement date found")
 
     return statement_date, lines
-
 
 def check_dates(statement_dates):
 
