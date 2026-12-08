@@ -4,16 +4,28 @@
 extract_capitalone.py
 
 Extract transactions from Capital One UK credit card PDF statements and write
-one CSV to stdout.
+CSV files, one per UK tax year (6 April to 5 April, by posting date).
 
 Dependencies:
     - pdfplumber
 
 Usage:
-    python extractors/extract_capitalone.py statement.pdf [...] > output.csv
+    python extractors/extract_capitalone.py PDF_OR_DIR [...] --output-dir OUT
+    python extractors/extract_capitalone.py PDF_OR_DIR [...] > all.csv
+
+Options:
+    --output-dir, -o   write CapitalOne-YYYY-YYYY.csv files here (created if
+                       needed, overwritten). Without it, one CSV holding
+                       every row goes to stdout.
+    --prefix           file name prefix (default CapitalOne)
+    --tax-year Y-Y     write only this tax year (repeatable); all PDFs are
+                       still read and checked
+    --mask             mask file names in messages (letters->X, digits->9)
 
 Output CSV columns:
     statement_date, posting_date, transaction_date, description, credit, debit
+Rows are in statement date order, then PDF order. A statement that spans
+6 April contributes rows to both tax years.
 
 How credits and debits are told apart:
     The statement prints "Paid in" and "Paid out" column headings above the
@@ -27,11 +39,12 @@ What is checked, per statement (any failure is an error):
       "Previous Balance" line and one "NEW CLOSING BALANCE" line;
     - credits sum to Paid in, debits sum to Paid out;
     - previous balance + paid out - paid in = closing balance.
-    Across statements (sorted by statement date): each closing balance equals
-    the next statement's previous balance.
+    Across statements (sorted by statement date): no two share a date, and
+    each closing balance equals the next statement's previous balance.
 
-If anything fails, no CSV is written and the exit status is 1. Error messages
-contain file names, page and line numbers, never statement text or amounts.
+If anything fails, nothing is written and the exit status is 1. Error
+messages contain file names, page and line numbers, never statement text or
+amounts.
 
 Licence: Apache License 2.0
 """
@@ -61,6 +74,9 @@ MONTHS = {
     "Nov": 11, "November": 11,
     "Dec": 12, "December": 12,
 }
+
+COLUMNS = ["statement_date", "posting_date", "transaction_date",
+           "description", "credit", "debit"]
 
 # An amount's right edge may be this far (PDF points) from its heading's right
 # edge. The two columns are about 58 points apart, so the nearest heading is
@@ -126,21 +142,30 @@ AMOUNT_RE = re.compile(r"\d[\d,]*\.\d{2}")
 TOTALS_RE = re.compile(
     r"^\d{2}\s+[A-Za-z]{3}\s+STATEMENT TOTALS\s+(?P<rest>.*)$"
 )
-
+# Case-sensitive on purpose: page 1's summary box has "Previous balance".
 OPENING_RE = re.compile(r"^Previous Balance\s+(?P<amt>-?£?\d[\d,]*\.\d{2})$")
 CLOSING_RE = re.compile(r"^NEW CLOSING BALANCE\s+(?P<amt>-?£?\d[\d,]*\.\d{2})$")
+
 
 def warning(msg):
     print(f"WARNING: {msg}", file=sys.stderr)
 
 
+def mask(s):
+    """Letters (any alphabet) to X, digits to 9; spacing and punctuation kept."""
+    return re.sub(r"\d", "9", re.sub(r"[^\W\d_]", "X", s))
+
+
 def money(text):
     return Decimal(text.replace(",", ""))
 
+
 def signed_money(text):
+    """Parse '-£99.99', '-99.99', '£99.99' or '99.99' into a Decimal."""
     negative = text.startswith("-")
     value = money(text.lstrip("-").lstrip("£"))
     return -value if negative else value
+
 
 def parse_statement_date(text):
     m = STATEMENT_RE.search(text)
@@ -239,7 +264,6 @@ def parse_pages(pages, strict=True):
             if t:
                 totals.append([money(a) for a in AMOUNT_RE.findall(t.group("rest"))])
                 continue
-
             o = OPENING_RE.match(text)
             if o:
                 opening.append(signed_money(o.group("amt")))
@@ -248,7 +272,7 @@ def parse_pages(pages, strict=True):
             if c:
                 closing.append(signed_money(c.group("amt")))
                 continue
-            
+
             if not DATED_LINE_RE.match(text):
                 continue
 
@@ -343,6 +367,10 @@ def check_balance(s):
 def check_chain(named):
     """named: [(name, Statement)] sorted by date. Each closing = next opening."""
     for (a_name, a), (b_name, b) in zip(named, named[1:]):
+        if a.date == b.date:
+            raise StatementError(
+                f"{a_name} and {b_name} have the same statement date"
+            )
         if a.closing != b.opening:
             raise StatementError(
                 f"{b_name}: previous balance does not equal the closing "
@@ -350,21 +378,94 @@ def check_chain(named):
             )
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("pdfs", nargs="+", help="Capital One statement PDFs")
-    args = parser.parse_args()
+def tax_year(posting_iso):
+    """UK tax year (6 April to 5 April) of an ISO date, e.g. '2025-2026'."""
+    y, m, d = map(int, posting_iso.split("-"))
+    start = y if (m, d) >= (4, 6) else y - 1
+    return f"{start}-{start + 1}"
 
-    results, failed = [], False
-    for filename in args.pdfs:
-        path = Path(filename)
+
+def split_by_tax_year(statements):
+    """{tax year: rows}, rows in statement order then PDF order."""
+    years = {}
+    for s in statements:
+        for r in s.rows:
+            years.setdefault(tax_year(r["posting_date"]), []).append(r)
+    return years
+
+
+def csv_row(r):
+    return [r[c] for c in COLUMNS]
+
+
+def write_outputs(years, output_dir, prefix, wanted):
+    """Write one CSV per tax year. Returns [(path, rows)]."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    written = []
+    for ty in sorted(years):
+        if wanted is not None and ty not in wanted:
+            continue
+        path = output_dir / f"{prefix}-{ty}.csv"
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(COLUMNS)
+            w.writerows(csv_row(r) for r in years[ty])
+        written.append((path, years[ty]))
+    return written
+
+
+def tax_year_arg(text):
+    m = re.fullmatch(r"(\d{4})-(\d{4})", text)
+    if not m or int(m.group(2)) != int(m.group(1)) + 1:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a tax year like 2025-2026")
+    return text
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Extract Capital One statements to CSV, one file per tax year."
+    )
+    parser.add_argument("inputs", nargs="+", metavar="PDF_OR_DIR",
+                        help="statement PDFs and/or directories (*.pdf, not recursive)")
+    parser.add_argument("--output-dir", "-o", type=Path,
+                        help="write one CSV per tax year here; default: one CSV on stdout")
+    parser.add_argument("--prefix", default="CapitalOne",
+                        help="output file name prefix (default: CapitalOne)")
+    parser.add_argument("--tax-year", action="append", type=tax_year_arg,
+                        metavar="YYYY-YYYY", help="write only this tax year (repeatable)")
+    parser.add_argument("--mask", action="store_true",
+                        help="mask file names in messages (letters->X, digits->9)")
+    args = parser.parse_args(argv)
+
+    def shown(s):
+        return mask(s) if args.mask else s
+
+    failed = False
+    paths = []
+    for item in args.inputs:
+        p = Path(item)
+        if p.is_dir():
+            found = sorted(p.glob("*.pdf"))
+            if not found:
+                warning(f"{shown(p.name)}: no PDF files in directory")
+                failed = True
+            paths.extend(found)
+        elif p.is_file():
+            paths.append(p)
+        else:
+            warning(f"{shown(p.name)}: not found")
+            failed = True
+
+    results = []
+    for path in paths:
+        name = shown(path.name)
         try:
-            results.append((path.name, extract_transactions(path)))
+            results.append((name, extract_transactions(path)))
         except StatementError as e:
-            warning(f"{path.name}: {e}")
+            warning(f"{name}: {e}")
             failed = True
         except Exception as e:
-            warning(f"{path.name}: {type(e).__name__}")
+            warning(f"{name}: {type(e).__name__}")
             failed = True
 
     results.sort(key=lambda r: r[1].date)
@@ -376,24 +477,32 @@ def main():
             warning(str(e))
             failed = True
 
+    statements = [s for _, s in results]
+    years = split_by_tax_year(statements) if not failed else {}
+    wanted = set(args.tax_year) if args.tax_year else None
+    if wanted and not failed:
+        for ty in sorted(wanted - set(years)):
+            warning(f"no rows for tax year {ty}")
+            failed = True
+
     if failed:
-        print("ERROR: no output written", file=sys.stderr)
+        print("ERROR: nothing written", file=sys.stderr)
         return 1
 
-    writer = csv.writer(sys.stdout)
-    writer.writerow(
-        ["statement_date", "posting_date", "transaction_date",
-         "description", "credit", "debit"]
-    )
-    n = 0
-    for _, s in results:
-        for r in s.rows:
-            writer.writerow(
-                [r["statement_date"], r["posting_date"], r["transaction_date"],
-                 r["description"], r["credit"], r["debit"]]
-            )
-            n += 1
-    print(f"{len(results)} statements, {n} rows", file=sys.stderr)
+    if args.output_dir:
+        for path, rows in write_outputs(years, args.output_dir, args.prefix, wanted):
+            print(f"{path}: {len(rows)} rows, posting dates "
+                  f"{rows[0]['posting_date']} to {rows[-1]['posting_date']}")
+    else:
+        writer = csv.writer(sys.stdout)
+        writer.writerow(COLUMNS)
+        for s in statements:
+            for r in s.rows:
+                if wanted is None or tax_year(r["posting_date"]) in wanted:
+                    writer.writerow(csv_row(r))
+
+    n = sum(len(s.rows) for s in statements)
+    print(f"{len(statements)} statements, {n} rows read", file=sys.stderr)
     return 0
 
 

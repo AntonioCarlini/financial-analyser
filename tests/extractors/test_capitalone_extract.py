@@ -1,4 +1,6 @@
+import csv
 import re
+import tempfile
 import unittest
 from datetime import date
 from decimal import Decimal
@@ -170,6 +172,58 @@ class Chain(unittest.TestCase):
         with self.assertRaises(cap.StatementError):
             cap.check_chain([("a", a), ("c", c)])
 
+class TaxYears(unittest.TestCase):
+    def test_boundaries(self):
+        for iso, ty in [("2025-04-05", "2024-2025"), ("2025-04-06", "2025-2026"),
+                        ("2025-03-28", "2024-2025"), ("2025-12-31", "2025-2026"),
+                        ("2026-01-01", "2025-2026"), ("2026-04-05", "2025-2026")]:
+            self.assertEqual(cap.tax_year(iso), ty)
+
+    def test_straddling_statement_contributes_to_both_years(self):
+        years = cap.split_by_tax_year([cap.parse_pages(load())])
+        self.assertEqual(sorted(years), ["2024-2025", "2025-2026"])
+        self.assertEqual([r["posting_date"] for r in years["2024-2025"]],
+                         ["2025-03-28", "2025-04-02", "2025-04-04"])
+        self.assertEqual([r["posting_date"] for r in years["2025-2026"]],
+                         ["2025-04-10", "2025-04-12"])
+
+    def test_write_outputs(self):
+        years = cap.split_by_tax_year([cap.parse_pages(load())])
+        with tempfile.TemporaryDirectory() as d:
+            written = cap.write_outputs(years, Path(d) / "out", "CapitalOne", None)
+            self.assertEqual([p.name for p, _ in written],
+                             ["CapitalOne-2024-2025.csv", "CapitalOne-2025-2026.csv"])
+            with open(written[1][0], newline="", encoding="utf-8") as f:
+                rows = list(csv.reader(f))
+            self.assertEqual(rows[0], cap.COLUMNS)
+            self.assertEqual(len(rows), 3)
+            self.assertEqual(rows[1][1], "2025-04-10")
+
+    def test_only_selected_year_is_written(self):
+        years = cap.split_by_tax_year([cap.parse_pages(load())])
+        with tempfile.TemporaryDirectory() as d:
+            written = cap.write_outputs(years, Path(d), "X", {"2025-2026"})
+            self.assertEqual([p.name for p, _ in written], ["X-2025-2026.csv"])
+
+    def test_tax_year_argument_must_be_consecutive_years(self):
+        self.assertEqual(cap.tax_year_arg("2025-2026"), "2025-2026")
+        for bad in ("2025-2027", "2025", "25-26"):
+            with self.assertRaises(Exception):
+                cap.tax_year_arg(bad)
+
+
+class Masking(unittest.TestCase):
+    def test_mask(self):
+        self.assertEqual(cap.mask("2025-08-21.pdf"), "9999-99-99.XXX")
+        self.assertEqual(cap.mask("Zoë Núñez 12"), "XXX XXXXX 99")
+
+
+class ChainDates(unittest.TestCase):
+    def test_duplicate_statement_date_is_an_error(self):
+        a = cap.parse_pages(load())
+        b = a._replace(opening=a.closing)          # chains fine, same date
+        with self.assertRaises(cap.StatementError):
+            cap.check_chain([("a", a), ("b", b)])
 
 if __name__ == "__main__":
     unittest.main()
