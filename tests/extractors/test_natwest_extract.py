@@ -8,13 +8,16 @@ text being replaced is present, so a changed fixture cannot silently turn a
 """
 
 import csv
+import io
 import os
 import stat
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 from extractors import extract_natwest as nw
 
@@ -446,5 +449,26 @@ class SafeWrite(unittest.TestCase):
     def test_count_rows_missing_file(self):
         self.assertIsNone(nw.count_rows(Path("/nonexistent/x.csv")))
 
+class CheckMode(unittest.TestCase):
+    def run_check(self, *extra):
+        row = nw.Row(date(2026, 2, 2), "Interest", "x", Decimal(0),
+                     Decimal("1.00"), Decimal("11.00"))
+        st = nw.Statement("11-22-33", "12345678", date(2026, 1, 31),
+                          date(2026, 2, 27), Decimal("10.00"), Decimal("11.00"),
+                          Decimal("1.00"), Decimal(0), [row])
+        out = io.StringIO()
+        with mock.patch.object(nw, "collect_pdfs", return_value=[Path("a.pdf")]), \
+             mock.patch.object(nw, "read_pages", return_value=[""]), \
+             mock.patch.object(nw, "parse_statement", return_value=st), \
+             redirect_stdout(out):
+            code = nw.main(["a.pdf", "--check", *extra])
+        return code, out.getvalue()
+
+    def test_check_alone_reports_tax_year_coverage(self):
+        code, text = self.run_check()
+        self.assertEqual(code, 3)
+        self.assertIn("2025-2026: coverage starts 31 Jan 2026", text)
+        self.assertIn("nothing written", text)
+        
 if __name__ == "__main__":
     unittest.main()

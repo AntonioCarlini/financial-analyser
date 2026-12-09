@@ -695,7 +695,7 @@ def main(argv=None):
 
     # --- decide what would be written: [(path or None for stdout, rows)] -----
     plan = []
-    if args.output_dir:
+    if args.output_dir or (args.check and not args.output):
         years = rows_by_tax_year(ledger.rows)
         asked = args.tax_year or ["all"]
         wanted = sorted(years) if "all" in asked else sorted(set(asked))
@@ -704,7 +704,9 @@ def main(argv=None):
                 warnings.append(f"{year}: no transactions; no file written")
                 continue
             warnings.extend(year_coverage(ledger, year))
-            plan.append((args.output_dir / f"{args.prefix}_{year}.csv", years[year]))
+            if args.output_dir:
+                plan.append((args.output_dir / f"{args.prefix}_{year}.csv",
+                             years[year]))
     elif args.output:
         if ledger.rows:
             plan.append((None if args.output == "-" else Path(args.output),
