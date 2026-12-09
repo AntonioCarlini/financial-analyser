@@ -9,6 +9,7 @@ text being replaced is present, so a changed fixture cannot silently turn a
 
 import csv
 import os
+import stat
 import tempfile
 import unittest
 from datetime import date
@@ -340,7 +341,7 @@ class Combine(unittest.TestCase):
     def test_duplicate_statement(self):
         with self.assertRaises(nw.StatementError) as cm:
             nw.combine([self.a, self.a])
-        self.assertTrue(any("same day" in e for e in cm.exception.errors))
+        self.assertTrue(any("overlap or repeat" in e for e in cm.exception.errors))
 
     def test_different_accounts(self):
         other = stmt((date(2026, 4, 28), date(2026, 5, 27)), "100.00",
@@ -377,6 +378,73 @@ class CsvOutput(unittest.TestCase):
         self.assertEqual(rows[1]["Credit Amount"], "50.00")
         self.assertEqual(rows[1]["Transaction Type"], "OnLine Transaction")
 
+
+def mkstmt(start, end, opening, closing):
+    return nw.Statement("11-22-33", "12345678", start, end, Decimal(opening),
+                        Decimal(closing), Decimal(0), Decimal(0), [])
+
+
+class Coverage(unittest.TestCase):
+    A = mkstmt(date(2026, 1, 31), date(2026, 2, 27), "10.00", "20.00")
+
+    def test_contiguous_and_chained_is_clean(self):
+        b = mkstmt(date(2026, 2, 28), date(2026, 4, 2), "20.00", "5.00")
+        led = nw.combine([b, self.A])
+        self.assertEqual((led.warnings, led.gaps), ([], []))
+
+    def test_gap_is_a_warning_not_an_error(self):
+        b = mkstmt(date(2026, 4, 3), date(2026, 5, 1), "99.00", "5.00")
+        led = nw.combine([self.A, b])
+        self.assertEqual(led.gaps, [(date(2026, 2, 28), date(2026, 4, 2))])
+        self.assertIn("MISSING COVERAGE", led.warnings[0])
+
+    def test_contiguous_but_balance_differs_is_an_error(self):
+        b = mkstmt(date(2026, 2, 28), date(2026, 4, 2), "21.00", "5.00")
+        with self.assertRaises(nw.StatementError):
+            nw.combine([self.A, b])
+
+    def test_overlap_and_repeat_are_errors(self):
+        for b in (mkstmt(date(2026, 2, 27), date(2026, 4, 2), "20.00", "5.00"),
+                  mkstmt(date(2026, 1, 31), date(2026, 2, 27), "10.00", "20.00")):
+            with self.assertRaises(nw.StatementError):
+                nw.combine([self.A, b])
+
+    def test_year_coverage(self):
+        led = nw.combine([self.A])
+        w = nw.year_coverage(led, "2025-2026")
+        self.assertEqual(len(w), 2)
+        self.assertTrue(any("coverage starts 31 Jan 2026" in x for x in w))
+        self.assertTrue(any("coverage ends 27 Feb 2026" in x for x in w))
+
+    def test_tax_year_argument(self):
+        self.assertEqual(nw._tax_year_arg("all"), "all")
+        for bad in ("2025-2027", "2025", "x"):
+            with self.assertRaises(Exception):
+                nw._tax_year_arg(bad)
+
+
+class SafeWrite(unittest.TestCase):
+    def test_writes_and_leaves_no_temp_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "a.csv"
+            nw.safe_write(p, "x\r\n1\r\n")
+            self.assertEqual(nw.count_rows(p), 1)
+            self.assertEqual([f.name for f in Path(d).iterdir()], ["a.csv"])
+
+    def test_read_only_file_is_refused_and_unchanged(self):
+        if os.geteuid() == 0:
+            self.skipTest("mode bits mean nothing to root")
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "a.csv"
+            p.write_text("old")
+            p.chmod(stat.S_IRUSR)
+            with self.assertRaises(PermissionError):
+                nw.safe_write(p, "new")
+            self.assertEqual(p.read_text(), "old")
+            p.chmod(stat.S_IRUSR | stat.S_IWUSR)
+
+    def test_count_rows_missing_file(self):
+        self.assertIsNone(nw.count_rows(Path("/nonexistent/x.csv")))
 
 if __name__ == "__main__":
     unittest.main()

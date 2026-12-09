@@ -5,8 +5,12 @@ Standalone: depends only on the standard library and pdfplumber, not on the rest
 of the repo (like extract_capitalone.py).
 
 Usage:
-    python extract_natwest.py STATEMENT.pdf|DIR [...] --output-dir OUT [--prefix NatWest]
-                              [--tax-year 2025-2026 ...] [--mask] [--oldest-first]
+    python extract_natwest.py PDF|DIR [...] --output FILE|-          # one series
+    python extract_natwest.py PDF|DIR [...] --output-dir OUT         # all tax years
+        [--tax-year 2025-2026 ... | --tax-year all] [--prefix NatWest]
+    python extract_natwest.py PDF|DIR [...] --check                  # report only
+    (also: --force, --mask, --oldest-first)
+Exit status: 0 clean, 1 failed (nothing written), 2 usage, 3 written with warnings.
 
 All the PDFs for ONE account must be given together (the monthly statements are
 chained by balance, and a statement that straddles 6 April feeds two tax years).
@@ -25,7 +29,7 @@ check fails.  Partial years are normal: a CSV holds whatever statements exist.
 Requires: pip install pdfplumber
 
 Layers inside this file, kept apart so the logic can be unit-tested without a PDF
-(tests/analyser/test_natwest_extract.py imports this file):
+(tests/extractors/test_natwest_extract.py imports this file):
 
   parse_statement(pages)  one statement, as a list of page texts -> Statement
   combine(statements)     many statements for one account -> checked Ledger
@@ -46,15 +50,25 @@ What a statement is assumed to look like (from masked samples):
   * a transaction is an optional "DD MON" (omitted when the date repeats), then
     description text over one or more lines, ending with "<amount> <balance>";
   * everything after the last transaction on the table page is boilerplate.
+
+Checks, in three layers:
+  * per row: each amount equals the change in the printed running balance (this
+    also decides credit or debit);
+  * per statement: credits and debits sum to the printed Paid In and Withdrawn,
+    BROUGHT FORWARD equals Previous Balance, the last balance equals New Balance;
+  * across statements: each closing balance equals the next opening balance.
 """
 
 import argparse
 import csv
+import io
+import os
 import re
+import stat
 import sys
 import traceback
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, field
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -62,8 +76,6 @@ from pathlib import Path
 # phrases seen in real statements belong here; an unknown phrase is an error so
 # that new vocabulary is noticed.
 KNOWN_TYPES = ("OnLine Transaction", "Automated Credit", "Interest")
-
-GAP_WARNING_DAYS = 7
 
 MONTHS = {
     m: i
@@ -162,11 +174,11 @@ class Ledger:
     statements: list        # Statement, sorted by period
     rows: list              # Row, oldest first
     warnings: list
-
+    gaps: list = field(default_factory=list)   # (first missing day, last missing day)
 
 def mask(text):
-    """Letters -> X, digits -> 9.  Safe to print."""
-    return re.sub(r"\d", "9", re.sub(r"[A-Za-z]", "X", text))
+    """Letters (any alphabet) -> X, digits -> 9.  Safe to print."""
+    return re.sub(r"\d", "9", re.sub(r"[^\W\d_]", "X", text))
 
 
 def _money(text, od=None):
@@ -287,6 +299,8 @@ def parse_statement(pages, mask_quotes=True):
     header_at = next(i for i, ln in enumerate(lines) if HEADER_RE.match(ln))
     header_indent = len(lines[header_at]) - len(lines[header_at].lstrip())
 
+    errors_before_table = len(errors)
+
     rows = []
     opening = None
     bf_date = None
@@ -388,6 +402,11 @@ def parse_statement(pages, mask_quotes=True):
     if pending and prev_balance != summary["new"]:
         err("table ends with text that is not a complete transaction")
 
+    # True only if nothing went wrong while reading the table itself.  The
+    # reconciliation errors below are added after this point, so they do not
+    # suppress the Paid In / Withdrawn check.
+    table_ok = len(errors) == errors_before_table
+
     # --- reconciliation against the summary ----------------------------------
     if bf_date != period_start:
         err("BROUGHT FORWARD date is not the start of the period")
@@ -395,7 +414,7 @@ def parse_statement(pages, mask_quotes=True):
         err("BROUGHT FORWARD balance differs from Previous Balance")
     if prev_balance != summary["new"]:
         err("final balance differs from New Balance")
-    if not any("row " in e for e in errors):
+    if table_ok:
         if sum((r.credit for r in rows), Decimal("0")) != summary["paid_in"]:
             err("sum of credits differs from Paid In")
         if sum((r.debit for r in rows), Decimal("0")) != summary["withdrawn"]:
@@ -408,10 +427,14 @@ def parse_statement(pages, mask_quotes=True):
                      opening, summary["new"], summary["paid_in"],
                      summary["withdrawn"], rows)
 
-
 def combine(statements):
-    """Check a set of statements belongs together; return a Ledger."""
-    errors, warnings = [], []
+    """Check a set of statements belongs together; return a Ledger.
+
+    Errors (integrity): more than one account, overlapping or repeated periods,
+    and contiguous periods whose balances do not chain.
+    Warnings (coverage): days between periods that no statement covers.
+    """
+    errors, warnings, gaps = [], [], []
     if not statements:
         raise StatementError(["no statements"])
 
@@ -423,20 +446,26 @@ def combine(statements):
     for a, b in zip(ordered, ordered[1:]):
         label = (f"{a.period_start:%d %b %Y}-{a.period_end:%d %b %Y} and "
                  f"{b.period_start:%d %b %Y}-{b.period_end:%d %b %Y}")
-        if a.period_start == b.period_start:
-            errors.append(f"two statements start on the same day ({label})")
+        if b.period_start <= a.period_end:
+            errors.append(f"statement periods overlap or repeat ({label})")
+            continue
+        missing = (b.period_start - a.period_end).days - 1
+        if missing > 0:
+            first = a.period_end + timedelta(days=1)
+            last = b.period_start - timedelta(days=1)
+            gaps.append((first, last))
+            warnings.append(
+                f"MISSING COVERAGE: no statement for {first:%d %b %Y} to "
+                f"{last:%d %b %Y} ({missing} days), between {label}")
         elif a.closing_balance != b.opening_balance:
-            errors.append(f"balance chain broken between statements {label}")
-        elif (b.period_start - a.period_end).days > GAP_WARNING_DAYS:
-            warnings.append(f"gap of more than {GAP_WARNING_DAYS} days between "
-                            f"statements {label}")
+            errors.append(f"balance chain broken between contiguous "
+                          f"statements {label}")
     if errors:
         raise StatementError(errors)
 
     rows = [r for s in ordered for r in s.rows]
     return Ledger(ordered[0].sort_code, ordered[0].account_number,
-                  ordered, rows, warnings)
-
+                  ordered, rows, warnings, gaps)
 
 def tax_year_label(d):
     start = d.year if (d.month, d.day) >= (4, 6) else d.year - 1
@@ -451,23 +480,101 @@ def rows_by_tax_year(rows):
     return years
 
 
+def _write_rows(handle, sort_code, account_number, rows, newest_first):
+    ordered = list(reversed(rows)) if newest_first else list(rows)
+    writer = csv.writer(handle)
+    writer.writerow(CSV_COLUMNS)
+    for r in ordered:
+        writer.writerow([
+            r.date.strftime("%d/%m/%Y"),
+            r.tx_type,
+            r.description,
+            sort_code,
+            account_number,
+            f"{r.debit:.2f}" if r.debit else "",
+            f"{r.credit:.2f}" if r.credit else "",
+            f"{r.balance:.2f}",
+        ])
+
+
+def render_csv(sort_code, account_number, rows, newest_first=True):
+    """Rows (given oldest first) -> CSV text in the Lloyds column layout."""
+    buf = io.StringIO(newline="")
+    _write_rows(buf, sort_code, account_number, rows, newest_first)
+    return buf.getvalue()
+
+
+def check_writable(path):
+    """Refuse to overwrite a file whose owner-write bit is off.
+
+    os.access is no use here (True for root), and os.replace would replace a
+    read-only file without complaint, so look at the mode bits directly.
+    """
+    path = Path(path)
+    if path.exists() and not (path.stat().st_mode & stat.S_IWUSR):
+        raise PermissionError(f"{path.name} is read-only; not overwriting it")
+
+
+def count_rows(path):
+    """Data rows in an existing CSV (header excluded), or None if no file."""
+    path = Path(path)
+    if not path.exists():
+        return None
+    with open(path, newline="", encoding="utf-8") as handle:
+        return max(sum(1 for _ in csv.reader(handle)) - 1, 0)
+
+
+def safe_write(path, text):
+    """Write text to path via a temp file in the same directory."""
+    path = Path(path)
+    check_writable(path)
+    tmp = path.with_name(f".{path.name}.tmp")
+    try:
+        with open(tmp, "w", newline="", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
+
 def write_csv(path, sort_code, account_number, rows, newest_first=True):
     """Write rows (given oldest first) in the Lloyds column layout."""
-    ordered = list(reversed(rows)) if newest_first else list(rows)
-    with open(path, "w", newline="", encoding="utf-8") as handle:
-        writer = csv.writer(handle)
-        writer.writerow(CSV_COLUMNS)
-        for r in ordered:
-            writer.writerow([
-                r.date.strftime("%d/%m/%Y"),
-                r.tx_type,
-                r.description,
-                sort_code,
-                account_number,
-                f"{r.debit:.2f}" if r.debit else "",
-                f"{r.credit:.2f}" if r.credit else "",
-                f"{r.balance:.2f}",
-            ])
+    safe_write(path, render_csv(sort_code, account_number, rows, newest_first))
+
+
+def tax_year_bounds(label):
+    start = int(label[:4])
+    return date(start, 4, 6), date(start + 1, 4, 5)
+
+
+def year_coverage(ledger, label):
+    """Warnings about how completely the statements cover one tax year."""
+    first, last = tax_year_bounds(label)
+    covering = [s for s in ledger.statements
+                if s.period_end >= first and s.period_start <= last]
+    if not covering:
+        return [f"{label}: no statement covers any of this tax year"]
+    warnings = []
+    starts = min(s.period_start for s in covering)
+    ends = max(s.period_end for s in covering)
+    if starts > first:
+        warnings.append(f"{label}: coverage starts {starts:%d %b %Y}, after the "
+                        f"start of the tax year ({first:%d %b %Y})")
+    if ends < last:
+        warnings.append(f"{label}: coverage ends {ends:%d %b %Y}, before the "
+                        f"end of the tax year ({last:%d %b %Y})")
+    return warnings
+
+
+def _tax_year_arg(text):
+    if text == "all":
+        return text
+    m = re.fullmatch(r"(\d{4})-(\d{4})", text)
+    if not m or int(m.group(2)) != int(m.group(1)) + 1:
+        raise argparse.ArgumentTypeError(
+            f"{text!r} is not 'all' or a tax year like 2025-2026")
+    return text
 
 
 def read_pages(path):
@@ -499,10 +606,19 @@ def collect_pdfs(inputs, show):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("inputs", nargs="+", help="PDF files and/or directories of PDFs")
-    ap.add_argument("--output-dir", "-o", required=True, type=Path)
+    ap.add_argument("--output", metavar="FILE",
+                    help="write every row to this one CSV ('-' for stdout)")
+    ap.add_argument("--output-dir", "-o", type=Path,
+                    help="write one CSV per tax year into this directory")
     ap.add_argument("--prefix", default="NatWest", help="CSV name prefix (default NatWest)")
-    ap.add_argument("--tax-year", action="append", metavar="YYYY-YYYY",
-                    help="only write these tax years (all PDFs are still read)")
+    ap.add_argument("--tax-year", action="append", type=_tax_year_arg,
+                    metavar="YYYY-YYYY|all",
+                    help="with --output-dir: write only these tax years, or 'all' "
+                         "(default: every year that has data)")
+    ap.add_argument("--check", action="store_true",
+                    help="validate and report coverage; write nothing")
+    ap.add_argument("--force", action="store_true",
+                    help="allow a CSV to be replaced by one with fewer rows")
     ap.add_argument("--mask", action="store_true",
                     help="mask file names and any quoted statement text "
                          "(letters -> X, digits -> 9) so output is safe to paste; "
@@ -511,7 +627,18 @@ def main(argv=None):
                     help="write rows oldest first (default is newest first)")
     args = ap.parse_args(argv)
 
+    if args.output and args.output_dir:
+        ap.error("use either --output or --output-dir, not both")
+    if args.tax_year and not args.output_dir:
+        ap.error("--tax-year needs --output-dir")
+    if not (args.output or args.output_dir or args.check):
+        ap.error("give --output FILE (or -), --output-dir DIR, or --check")
+
     show = mask if args.mask else (lambda text: text)
+    msg = sys.stderr if args.output == "-" else sys.stdout   # keep stdout for the CSV
+
+    def say(text=""):
+        print(text, file=msg)
 
     def describe(exc):
         # With --mask only the exception type is shown (messages can quote data).
@@ -543,8 +670,8 @@ def main(argv=None):
                 traceback.print_exc()
             continue
         statements.append(st)
-        print(f"{label}: {st.period_start:%d %b %Y} to {st.period_end:%d %b %Y}, "
-              f"{len(st.rows)} transactions, OK")
+        say(f"{label}: {st.period_start:%d %b %Y} to {st.period_end:%d %b %Y}, "
+            f"{len(st.rows)} transactions, OK")
 
     ledger = None
     if statements and not errors:
@@ -554,33 +681,85 @@ def main(argv=None):
             errors.extend(exc.errors)
 
     if errors:
-        print(f"\nErrors ({len(errors)}):")
+        say(f"\nErrors ({len(errors)}):")
         for e in errors:
-            print(f"  ERROR: {e}")
-        print("\nNo CSV was written because errors were found.")
+            say(f"  ERROR: {e}")
+        say("\nNothing was written because errors were found.")
         return 1
 
-    for w in ledger.warnings:
-        print(f"WARNING: {w}")
+    warnings = list(ledger.warnings)
+    covered_from = min(s.period_start for s in ledger.statements)
+    covered_to = max(s.period_end for s in ledger.statements)
+    say(f"\nCoverage: {covered_from:%d %b %Y} to {covered_to:%d %b %Y}, "
+        f"{len(ledger.statements)} statements, {len(ledger.rows)} transactions")
 
-    years = rows_by_tax_year(ledger.rows)
-    wanted = set(args.tax_year) if args.tax_year else set(years)
-    unknown = wanted - set(years)
-    if unknown:
-        print(f"ERROR: no transactions found for tax year(s): {', '.join(sorted(unknown))}",
-              file=sys.stderr)
+    # --- decide what would be written: [(path or None for stdout, rows)] -----
+    plan = []
+    if args.output_dir:
+        years = rows_by_tax_year(ledger.rows)
+        asked = args.tax_year or ["all"]
+        wanted = sorted(years) if "all" in asked else sorted(set(asked))
+        for year in wanted:
+            if year not in years:
+                warnings.append(f"{year}: no transactions; no file written")
+                continue
+            warnings.extend(year_coverage(ledger, year))
+            plan.append((args.output_dir / f"{args.prefix}_{year}.csv", years[year]))
+    elif args.output:
+        if ledger.rows:
+            plan.append((None if args.output == "-" else Path(args.output),
+                         ledger.rows))
+        else:
+            warnings.append("no transactions in any statement; no file written")
+
+    for w in warnings:
+        say(f"WARNING: {w}")
+
+    if args.check:
+        say("\n--check: nothing written.")
+        return 3 if warnings else 0
+
+    # --- check every target before writing any of them ------------------------
+    problems, existing = [], {}
+    for path, rows in plan:
+        if path is None:
+            continue
+        if not args.output_dir and not path.parent.is_dir():
+            problems.append(f"directory {path.parent.name!r} does not exist")
+            continue
+        try:
+            check_writable(path)
+        except PermissionError as exc:
+            problems.append(str(exc))
+            continue
+        existing[path] = count_rows(path)
+        if existing[path] is not None and len(rows) < existing[path] and not args.force:
+            problems.append(f"{path.name} already has {existing[path]} rows and this "
+                            f"run would write {len(rows)}; give every statement, or "
+                            f"use --force")
+    if problems:
+        say(f"\nErrors ({len(problems)}):")
+        for p in problems:
+            say(f"  ERROR: {p}")
+        say("\nNothing was written.")
         return 1
 
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-    print()
-    for year in sorted(wanted):
-        rows = years[year]
-        out = args.output_dir / f"{args.prefix}_{year}.csv"
-        write_csv(out, ledger.sort_code, ledger.account_number, rows,
-                     newest_first=not args.oldest_first)
-        print(f"{year}: {len(rows)} transactions, "
-              f"{rows[0].date:%d %b %Y} to {rows[-1].date:%d %b %Y} -> {out.name}")
-    return 0
+    if args.output_dir:
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+    say()
+    for path, rows in plan:
+        text = render_csv(ledger.sort_code, ledger.account_number, rows,
+                          newest_first=not args.oldest_first)
+        span = f"{rows[0].date:%d %b %Y} to {rows[-1].date:%d %b %Y}"
+        if path is None:
+            sys.stdout.write(text)
+            say(f"stdout: {len(rows)} rows, {span}")
+        else:
+            safe_write(path, text)
+            old = existing.get(path)
+            note = f" (replaced a file of {old} rows)" if old is not None else ""
+            say(f"{path.name}: {len(rows)} rows, {span}{note}")
+    return 3 if warnings else 0
 
 
 if __name__ == "__main__":

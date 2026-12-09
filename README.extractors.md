@@ -8,6 +8,7 @@ original file.
 | Script | Input | Output | Analyser type |
 |---|---|---|---|
 | [`extract_natwest.py`](extractors/extract_natwest.py) | NatWest account statements, monthly PDFs | one CSV per UK tax year, in the Lloyds column layout | `bank-natwest` (loader not written yet) |
+| [`extract_capitalone.py`](extractors/extract_capitalone.py) | Capital One UK credit card statements, monthly PDFs | one CSV per UK tax year, six columns (below) | `capital_one.py` |
 
 ## Conventions
 
@@ -122,6 +123,112 @@ splitting and the CSV layout.
 Each real-world failure becomes a fixture or test case before the fix is made. Use
 `python -B` (or delete `__pycache__`) after editing a file within the same second, since
 a stale bytecode file can make a test run the old code.
+
+## extract_capitalone.py
+
+Reads Capital One UK credit card statements, checks them, and writes one CSV for each UK
+tax year (6 April to 5 April, by **posting date**) that has transactions. A statement that
+spans 6 April contributes rows to both years. A partial year is normal at either end: a CSV
+holds whatever statements exist, and is rebuilt by rerunning with all the PDFs.
+
+Developed against statements from 2020 to 2026. Requires Python 3.12 and
+`pip install -r requirements.txt`. The `pdfplumber` version is pinned because the script
+depends on its text and word positions.
+
+### Running it
+
+```
+python extractors/extract_capitalone.py PDF_OR_DIR [PDF_OR_DIR ...] --output-dir OUT
+```
+
+For example:
+
+```
+python extractors/extract_capitalone.py ~/finance/capitalone-pdfs --output-dir ~/finance/data
+```
+
+| Option | Meaning |
+|---|---|
+| `PDF_OR_DIR` | PDF files and/or directories (searched for `*.pdf`, not recursively). Give all the statements together; order does not matter. |
+| `--output-dir`, `-o` | Where to write the CSVs (created if needed). Files are overwritten. Without it, one CSV holding every row goes to stdout. |
+| `--prefix` | File name prefix. Default `CapitalOne`, giving `CapitalOne-2025-2026.csv`. |
+| `--tax-year YYYY-YYYY` | Write only this year (repeatable). All PDFs are still read and checked, since statements chain by balance. |
+| `--mask` | Mask file names in messages (letters to `X`, digits to `9`). |
+
+It prints a line per CSV written (rows and posting-date range), and
+`N statements, M rows read` on stderr. If anything fails it writes nothing, prints each
+problem on stderr, and exits 1.
+
+### How credits are told from debits
+
+Each transaction page prints `Paid in` and `Paid out` column headings. The script finds
+them, and an amount is a credit or a debit according to which heading its right edge is
+under (within 25 points). Refunds, reversals and other credits are therefore credits
+whatever their wording. A page with transactions but no headings, or an amount under
+neither heading, is an error.
+
+### What it checks
+
+Per statement:
+
+- every line starting `DD Mon` parses as a transaction, and none is skipped;
+- there is exactly one `STATEMENT TOTALS` line (Paid in, then Paid out), one
+  `Previous Balance` line and one `NEW CLOSING BALANCE` line (page 1's summary line
+  `Previous balance` is ignored; negative, i.e. credit, balances are handled);
+- credits sum to Paid in and debits sum to Paid out;
+- previous balance + paid out − paid in = closing balance.
+
+Across statements: no two share a statement date, and each closing balance equals the next
+statement's previous balance. This catches a missing month.
+
+Error messages contain file names, page and line numbers, never statement text or amounts.
+
+### The CSV
+
+| Column | Meaning |
+|---|---|
+| `statement_date` | Statement date (`YYYY-MM-DD`) |
+| `posting_date` | Date posted; decides the tax year |
+| `transaction_date` | Date of the purchase, where the line has "on DD Mon"; otherwise empty |
+| `description` | Merchant and location |
+| `credit` | Amount paid in (refunds, payments), else empty |
+| `debit` | Amount paid out (purchases), else empty |
+
+Rows are in statement date order, then in the order printed. Amounts have two decimals,
+no currency sign. Check that this header is one the Capital One loader accepts.
+
+### Limits
+
+- Only the layout seen in 2020 to 2026 is supported. In older statements (2014 to 2019)
+  the transactions start on page 1 beside a panel of rates, and a transaction line has text
+  appended. These are rejected with an error, not misread.
+- The year is inferred from the statement date; this works because a statement covers
+  about a month.
+- The totals check proves the rows add up, not that each description is right.
+
+### Earlier versions
+
+Before the column-based classification, a credit was recognised only by the text
+"Direct Debit Payment", so refunds were recorded as debits. Rerunning over 2020-03 to
+2026-05 moved 158 rows from `debit` to `credit` and changed nothing else. CSVs made by the
+older script should be regenerated.
+
+### Tests
+
+The tests are in `tests/extractors/test_capitalone_extract.py`, with a synthetic fixture,
+`tests/extractors/fixtures/capitalone/clean.txt`. Each fixture line is `x1|text`, where
+`x1` is the right edge of the line, and `#headings A B` gives the heading positions. Pages
+are separated by form feeds. The fixture has the unnumbered boilerplate page, a refund,
+and the totals and balance lines. Run them from the repo root:
+
+```
+python -B -m unittest tests.extractors.test_capitalone_extract -v
+python -m unittest discover -s tests/extractors -t .
+```
+
+They cover parsing, column classification, each reconciliation check, negative balances,
+the privacy of error messages, the chain check, tax-year splitting and masking. Bad cases
+are built by editing the clean fixture, so each test states what it breaks.
 
 ## Adding a script
 
