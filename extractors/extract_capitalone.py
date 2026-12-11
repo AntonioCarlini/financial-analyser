@@ -4,23 +4,34 @@
 extract_capitalone.py
 
 Extract transactions from Capital One UK credit card PDF statements and write
-CSV files, one per UK tax year (6 April to 5 April, by posting date).
+CSV files: one file per UK tax year (6 April to 5 April, by posting date), or
+one file holding every row.
 
 Dependencies:
     - pdfplumber
 
 Usage:
     python extractors/extract_capitalone.py PDF_OR_DIR [...] --output-dir OUT
-    python extractors/extract_capitalone.py PDF_OR_DIR [...] > all.csv
+        [--tax-year 2025-2026 ... | --tax-year all] [--prefix CapitalOne]
+    python extractors/extract_capitalone.py PDF_OR_DIR [...] --output FILE|-
+    python extractors/extract_capitalone.py PDF_OR_DIR [...] --check
+    (also: --force, --mask, --newest-first)
+Exit status: 0 clean, 1 failed (nothing written), 2 usage, 3 written with
+warnings.
 
 Options:
+    --output FILE|-    write every row to one CSV ('-' for stdout; messages
+                       then go to stderr)
     --output-dir, -o   write CapitalOne-YYYY-YYYY.csv files here (created if
-                       needed, overwritten). Without it, one CSV holding
-                       every row goes to stdout.
+                       needed)
+    --tax-year Y-Y|all with --output-dir: write only these years, or 'all'
+                       (default: every year that has data). All PDFs are
+                       still read and checked.
+    --check            validate and report coverage; write nothing
+    --force            allow a CSV to be replaced by one with fewer rows
     --prefix           file name prefix (default CapitalOne)
-    --tax-year Y-Y     write only this tax year (repeatable); all PDFs are
-                       still read and checked
     --mask             mask file names in messages (letters->X, digits->9)
+    --newest-first     write rows newest first (default: oldest first)
 
 Output CSV columns:
     statement_date, posting_date, transaction_date, description, credit, debit
@@ -33,18 +44,28 @@ How credits and debits are told apart:
     x position of its right edge. A page with transactions but no headings, or
     an amount that is not under either heading, is an error.
 
-What is checked, per statement (any failure is an error):
+Integrity checks (any failure is an error and nothing is written):
     - every line starting "DD Mon" parses as a transaction;
     - exactly one STATEMENT TOTALS line (Paid in, Paid out), one
       "Previous Balance" line and one "NEW CLOSING BALANCE" line;
     - credits sum to Paid in, debits sum to Paid out;
-    - previous balance + paid out - paid in = closing balance.
-    Across statements (sorted by statement date): no two share a date, and
-    each closing balance equals the next statement's previous balance.
+    - previous balance + paid out - paid in = closing balance;
+    - no two statements share a date;
+    - statements about a month apart must chain: each closing balance equals
+      the next previous balance.
 
-If anything fails, nothing is written and the exit status is 1. Error
-messages contain file names, page and line numbers, never statement text or
-amounts.
+Coverage checks (warnings; the CSV is still written; exit status 3):
+    A statement prints its end date but no start date, so a missing statement
+    is inferred: statement dates more than GAP_DAYS apart. The balance chain
+    is exact evidence (broken chain across a gap means a statement is
+    missing) but a missing month with no net movement would still chain, so
+    the date gap alone is also reported. The first statement supplied has no
+    known start, which is reported, not guessed. Per tax year: coverage that
+    starts after 6 April (or whose start is unknown), ends before 5 April, or
+    a requested year with no data.
+
+Error messages contain file names, page and line numbers, never statement text
+or amounts.
 
 Licence: Apache License 2.0
 """
@@ -52,7 +73,10 @@ Licence: Apache License 2.0
 import argparse
 import csv
 import datetime as dt
+import io
+import os
 import re
+import stat
 import sys
 from decimal import Decimal
 from pathlib import Path
@@ -82,6 +106,12 @@ COLUMNS = ["statement_date", "posting_date", "transaction_date",
 # edge. The two columns are about 58 points apart, so the nearest heading is
 # unambiguous well inside this.
 COLUMN_TOLERANCE = 25.0
+
+# Statements are monthly (21st, once the 24th). Dates further apart than this
+# mean a statement is missing.
+GAP_DAYS = 40
+# Used only to decide which tax year a statement with unknown start belongs to.
+ASSUMED_LENGTH_DAYS = 31
 
 
 class StatementError(ValueError):
@@ -365,17 +395,83 @@ def check_balance(s):
 
 
 def check_chain(named):
-    """named: [(name, Statement)] sorted by date. Each closing = next opening."""
+    """named: [(name, Statement)] sorted by date.
+
+    Returns a list of coverage warnings. Raises StatementError for integrity
+    problems: a repeated statement date, or statements about a month apart
+    whose balances do not chain (a misread statement, since nothing is
+    missing between them).
+    """
+    warnings = []
     for (a_name, a), (b_name, b) in zip(named, named[1:]):
         if a.date == b.date:
             raise StatementError(
                 f"{a_name} and {b_name} have the same statement date"
             )
-        if a.closing != b.opening:
+        days = (b.date - a.date).days
+        chained = a.closing == b.opening
+        if days > GAP_DAYS:
+            how = ("the balance chain is broken, so a statement is missing"
+                   if not chained else
+                   "the balances chain, so a missing statement had no net "
+                   "movement")
+            warnings.append(
+                f"MISSING COVERAGE: statements dated {a.date:%d %b %Y} and "
+                f"{b.date:%d %b %Y} are {days} days apart; {how} "
+                f"(inferred from dates: statements print no start date)"
+            )
+        elif not chained:
             raise StatementError(
                 f"{b_name}: previous balance does not equal the closing "
-                f"balance of {a_name} (a statement may be missing)"
+                f"balance of {a_name}, though they are only {days} days "
+                f"apart (a statement may be misread)"
             )
+    return warnings
+
+
+def statement_spans(statements):
+    """[(statement, start, start_known)] for statements sorted by date.
+
+    The start is the day after the previous statement, when that statement is
+    close enough to be the real predecessor. Otherwise it is only estimated.
+    """
+    spans, prev = [], None
+    for s in statements:
+        if prev is not None and (s.date - prev.date).days <= GAP_DAYS:
+            spans.append((s, prev.date + dt.timedelta(days=1), True))
+        else:
+            spans.append((s, s.date - dt.timedelta(days=ASSUMED_LENGTH_DAYS), False))
+        prev = s
+    return spans
+
+
+def tax_year_bounds(label):
+    start = int(label[:4])
+    return dt.date(start, 4, 6), dt.date(start + 1, 4, 5)
+
+
+def year_coverage(statements, label):
+    """Warnings about how completely the statements cover one tax year."""
+    first, last = tax_year_bounds(label)
+    covering = [(s, start, known) for s, start, known in statement_spans(statements)
+                if s.date >= first and start <= last]
+    if not covering:
+        return [f"{label}: no statement covers any of this tax year"]
+    warnings = []
+    s0, start0, known0 = covering[0]
+    if not known0:
+        warnings.append(
+            f"{label}: start of coverage unknown (the earliest statement, "
+            f"{s0.date:%d %b %Y}, has no earlier statement; rows from "
+            f"{first:%d %b %Y} may be missing)")
+    elif start0 > first:
+        warnings.append(f"{label}: coverage starts {start0:%d %b %Y}, after the "
+                        f"start of the tax year ({first:%d %b %Y})")
+    latest = covering[-1][0]
+    if latest.date < last:
+        warnings.append(f"{label}: coverage ends {latest.date:%d %b %Y}, before "
+                        f"the end of the tax year ({last:%d %b %Y})")
+    return warnings
 
 
 def tax_year(posting_iso):
@@ -398,7 +494,75 @@ def csv_row(r):
     return [r[c] for c in COLUMNS]
 
 
-def write_outputs(years, output_dir, prefix, wanted):
+def render_csv(rows, newest_first=False):
+    """Rows (oldest first) -> CSV text."""
+    ordered = list(reversed(rows)) if newest_first else list(rows)
+    buf = io.StringIO(newline="")
+    w = csv.writer(buf)
+    w.writerow(COLUMNS)
+    w.writerows(csv_row(r) for r in ordered)
+    return buf.getvalue()
+
+
+def check_writable(path):
+    """Refuse to overwrite a file whose owner-write bit is off.
+
+    os.access is no use here (True for root), and os.replace would replace a
+    read-only file without complaint, so look at the mode bits directly.
+    """
+    path = Path(path)
+    if path.exists() and not (path.stat().st_mode & stat.S_IWUSR):
+        raise PermissionError(f"{path.name} is read-only; not overwriting it")
+
+
+def count_rows(path):
+    """Data rows in an existing CSV (header excluded), or None if no file."""
+    path = Path(path)
+    if not path.exists():
+        return None
+    with open(path, newline="", encoding="utf-8") as handle:
+        return max(sum(1 for _ in csv.reader(handle)) - 1, 0)
+
+
+def safe_write(path, text):
+    """Write text to path via a temp file in the same directory."""
+    path = Path(path)
+    check_writable(path)
+    tmp = path.with_name(f".{path.name}.tmp")
+    try:
+        with open(tmp, "w", newline="", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
+
+def check_targets(targets, force, parent_must_exist=True):
+    """targets: [(Path, number of rows to write)].
+
+    Returns (problems, existing) where existing maps path -> rows already
+    there (None if no file). Nothing is written.
+    """
+    problems, existing = [], {}
+    for path, n in targets:
+        if parent_must_exist and not path.parent.is_dir():
+            problems.append(f"directory {path.parent.name!r} does not exist")
+            continue
+        try:
+            check_writable(path)
+        except PermissionError as exc:
+            problems.append(str(exc))
+            continue
+        existing[path] = count_rows(path)
+        if existing[path] is not None and n < existing[path] and not force:
+            problems.append(
+                f"{path.name} already has {existing[path]} rows and this run "
+                f"would write {n}; give every statement, or use --force")
+    return problems, existing
+
+
+def write_outputs(years, output_dir, prefix, wanted, newest_first=False):
     """Write one CSV per tax year. Returns [(path, rows)]."""
     output_dir.mkdir(parents=True, exist_ok=True)
     written = []
@@ -406,104 +570,176 @@ def write_outputs(years, output_dir, prefix, wanted):
         if wanted is not None and ty not in wanted:
             continue
         path = output_dir / f"{prefix}-{ty}.csv"
-        with open(path, "w", newline="", encoding="utf-8") as f:
-            w = csv.writer(f)
-            w.writerow(COLUMNS)
-            w.writerows(csv_row(r) for r in years[ty])
+        safe_write(path, render_csv(years[ty], newest_first))
         written.append((path, years[ty]))
     return written
 
 
 def tax_year_arg(text):
+    if text == "all":
+        return text
     m = re.fullmatch(r"(\d{4})-(\d{4})", text)
     if not m or int(m.group(2)) != int(m.group(1)) + 1:
-        raise argparse.ArgumentTypeError(f"{text!r} is not a tax year like 2025-2026")
+        raise argparse.ArgumentTypeError(
+            f"{text!r} is not 'all' or a tax year like 2025-2026")
     return text
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Extract Capital One statements to CSV, one file per tax year."
+        description="Extract Capital One statements to CSV."
     )
     parser.add_argument("inputs", nargs="+", metavar="PDF_OR_DIR",
                         help="statement PDFs and/or directories (*.pdf, not recursive)")
+    parser.add_argument("--output", metavar="FILE",
+                        help="write every row to this one CSV ('-' for stdout)")
     parser.add_argument("--output-dir", "-o", type=Path,
-                        help="write one CSV per tax year here; default: one CSV on stdout")
+                        help="write one CSV per tax year into this directory")
     parser.add_argument("--prefix", default="CapitalOne",
                         help="output file name prefix (default: CapitalOne)")
     parser.add_argument("--tax-year", action="append", type=tax_year_arg,
-                        metavar="YYYY-YYYY", help="write only this tax year (repeatable)")
+                        metavar="YYYY-YYYY|all",
+                        help="with --output-dir: write only these tax years, or "
+                             "'all' (default: every year that has data)")
+    parser.add_argument("--check", action="store_true",
+                        help="validate and report coverage; write nothing")
+    parser.add_argument("--force", action="store_true",
+                        help="allow a CSV to be replaced by one with fewer rows")
     parser.add_argument("--mask", action="store_true",
                         help="mask file names in messages (letters->X, digits->9)")
+    parser.add_argument("--newest-first", action="store_true",
+                        help="write rows newest first (default: oldest first)")
     args = parser.parse_args(argv)
+
+    if args.output and args.output_dir:
+        parser.error("use either --output or --output-dir, not both")
+    if args.tax_year and not args.output_dir:
+        parser.error("--tax-year needs --output-dir")
+    if not (args.output or args.output_dir or args.check):
+        parser.error("give --output FILE (or -), --output-dir DIR, or --check")
+
+    msg = sys.stderr if args.output == "-" else sys.stdout  # stdout kept for CSV
+
+    def say(text=""):
+        print(text, file=msg)
 
     def shown(s):
         return mask(s) if args.mask else s
 
-    failed = False
-    paths = []
+    errors, paths = [], []
     for item in args.inputs:
         p = Path(item)
         if p.is_dir():
             found = sorted(p.glob("*.pdf"))
             if not found:
-                warning(f"{shown(p.name)}: no PDF files in directory")
-                failed = True
+                errors.append(f"{shown(p.name)}: no PDF files in directory")
             paths.extend(found)
         elif p.is_file():
             paths.append(p)
         else:
-            warning(f"{shown(p.name)}: not found")
-            failed = True
+            errors.append(f"{shown(p.name)}: not found")
+
+    if not paths and not errors:
+        print("ERROR: no PDF files found", file=sys.stderr)
+        return 2
 
     results = []
-    for path in paths:
+    for number, path in enumerate(paths, start=1):
         name = shown(path.name)
         try:
-            results.append((name, extract_transactions(path)))
+            st = extract_transactions(path)
         except StatementError as e:
-            warning(f"{name}: {e}")
-            failed = True
+            errors.append(f"{name}: {e}")
+            continue
         except Exception as e:
-            warning(f"{name}: {type(e).__name__}")
-            failed = True
+            errors.append(f"{name}: {type(e).__name__}")
+            continue
+        results.append((name, st))
+        say(f"[{number}] {name}: statement {st.date:%d %b %Y}, "
+            f"{len(st.rows)} transactions, OK")
 
     results.sort(key=lambda r: r[1].date)
 
-    if not failed:
+    warnings = []
+    if not errors:
         try:
-            check_chain(results)
+            warnings.extend(check_chain(results))
         except StatementError as e:
-            warning(str(e))
-            failed = True
+            errors.append(str(e))
 
-    statements = [s for _, s in results]
-    years = split_by_tax_year(statements) if not failed else {}
-    wanted = set(args.tax_year) if args.tax_year else None
-    if wanted and not failed:
-        for ty in sorted(wanted - set(years)):
-            warning(f"no rows for tax year {ty}")
-            failed = True
-
-    if failed:
-        print("ERROR: nothing written", file=sys.stderr)
+    if errors:
+        say(f"\nErrors ({len(errors)}):")
+        for e in errors:
+            say(f"  ERROR: {e}")
+        say("\nNothing was written because errors were found.")
         return 1
 
-    if args.output_dir:
-        for path, rows in write_outputs(years, args.output_dir, args.prefix, wanted):
-            print(f"{path}: {len(rows)} rows, posting dates "
-                  f"{rows[0]['posting_date']} to {rows[-1]['posting_date']}")
-    else:
-        writer = csv.writer(sys.stdout)
-        writer.writerow(COLUMNS)
-        for s in statements:
-            for r in s.rows:
-                if wanted is None or tax_year(r["posting_date"]) in wanted:
-                    writer.writerow(csv_row(r))
+    statements = [s for _, s in results]
+    all_rows = [r for s in statements for r in s.rows]
+    say(f"\nCoverage: statements dated {statements[0].date:%d %b %Y} to "
+        f"{statements[-1].date:%d %b %Y}, {len(statements)} statements, "
+        f"{len(all_rows)} transactions; the start of the first statement is "
+        f"unknown")
 
-    n = sum(len(s.rows) for s in statements)
-    print(f"{len(statements)} statements, {n} rows read", file=sys.stderr)
-    return 0
+    years = split_by_tax_year(statements)
+    planned = []                                   # tax years to write
+    if args.output_dir or (args.check and not args.output):
+        asked = args.tax_year or ["all"]
+        wanted = sorted(years) if "all" in asked else sorted(set(asked))
+        for year in wanted:
+            if year not in years:
+                warnings.append(f"{year}: no transactions; no file written")
+                continue
+            warnings.extend(year_coverage(statements, year))
+            planned.append(year)
+    elif args.output and not all_rows:
+        warnings.append("no transactions in any statement; no file written")
+
+    for w in warnings:
+        say(f"WARNING: {w}")
+
+    if args.check:
+        say("\n--check: nothing written.")
+        return 3 if warnings else 0
+
+    if args.output_dir:
+        targets = [(args.output_dir / f"{args.prefix}-{y}.csv", len(years[y]))
+                   for y in planned]
+        problems, existing = check_targets(targets, args.force,
+                                           parent_must_exist=False)
+    elif args.output and args.output != "-" and all_rows:
+        targets = [(Path(args.output), len(all_rows))]
+        problems, existing = check_targets(targets, args.force)
+    else:
+        problems, existing = [], {}
+    if problems:
+        say(f"\nErrors ({len(problems)}):")
+        for p in problems:
+            say(f"  ERROR: {p}")
+        say("\nNothing was written.")
+        return 1
+
+    say()
+    if args.output_dir:
+        written = write_outputs(years, args.output_dir, args.prefix,
+                                set(planned), args.newest_first)
+        for path, rows in written:
+            dates = [r["posting_date"] for r in rows]
+            old = existing.get(path)
+            note = f" (replaced a file of {old} rows)" if old is not None else ""
+            say(f"{path.name}: {len(rows)} rows, posting dates "
+                f"{min(dates)} to {max(dates)}{note}")
+    elif args.output and all_rows:
+        text = render_csv(all_rows, args.newest_first)
+        if args.output == "-":
+            sys.stdout.write(text)
+            say(f"stdout: {len(all_rows)} rows")
+        else:
+            safe_write(args.output, text)
+            old = existing.get(Path(args.output))
+            note = f" (replaced a file of {old} rows)" if old is not None else ""
+            say(f"{Path(args.output).name}: {len(all_rows)} rows{note}")
+    return 3 if warnings else 0
 
 
 if __name__ == "__main__":

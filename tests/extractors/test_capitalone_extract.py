@@ -1,10 +1,15 @@
 import csv
+import io
 import re
+import os
+import stat
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 from extractors import extract_capitalone as cap
 
@@ -225,5 +230,143 @@ class ChainDates(unittest.TestCase):
         with self.assertRaises(cap.StatementError):
             cap.check_chain([("a", a), ("b", b)])
 
+def mk(d, opening="0.00", closing="0.00"):
+    return cap.Statement(d, [], Decimal(0), Decimal(0),
+                         Decimal(opening), Decimal(closing))
+
+
+class Coverage(unittest.TestCase):
+    def test_monthly_chained_is_clean(self):
+        a = mk(date(2025, 4, 21), closing="5.00")
+        b = mk(date(2025, 5, 21), opening="5.00")
+        self.assertEqual(cap.check_chain([("a", a), ("b", b)]), [])
+
+    def test_gap_with_broken_chain_warns(self):
+        a = mk(date(2025, 4, 21), closing="5.00")
+        b = mk(date(2025, 6, 21), opening="9.00")
+        w = cap.check_chain([("a", a), ("b", b)])
+        self.assertIn("MISSING COVERAGE", w[0])
+        self.assertIn("chain is broken", w[0])
+
+    def test_gap_with_intact_chain_still_warns(self):
+        a = mk(date(2025, 4, 21), closing="5.00")
+        b = mk(date(2025, 6, 21), opening="5.00")
+        self.assertIn("no net movement", cap.check_chain([("a", a), ("b", b)])[0])
+
+    def test_broken_chain_a_month_apart_is_an_error(self):
+        a = mk(date(2025, 4, 21), closing="5.00")
+        b = mk(date(2025, 5, 21), opening="9.00")
+        with self.assertRaises(cap.StatementError):
+            cap.check_chain([("a", a), ("b", b)])
+
+    def test_24th_january_is_not_a_gap(self):
+        a = mk(date(2023, 12, 21))
+        b = mk(date(2024, 1, 24))
+        self.assertEqual(cap.check_chain([("a", a), ("b", b)]), [])
+
+    def test_year_coverage_complete(self):
+        sts = [mk(date(2025, 3, 21)), mk(date(2025, 4, 21)), mk(date(2026, 3, 21)),
+               mk(date(2026, 4, 21))]
+        self.assertEqual(cap.year_coverage(sts, "2025-2026"), [])
+
+    def test_year_coverage_first_statement_start_unknown(self):
+        sts = [mk(date(2025, 4, 21)), mk(date(2026, 4, 21))]
+        w = cap.year_coverage(sts, "2025-2026")
+        self.assertTrue(any("start of coverage unknown" in x for x in w))
+
+    def test_year_coverage_ends_early(self):
+        sts = [mk(date(2025, 3, 21)), mk(date(2025, 4, 21)), mk(date(2025, 9, 21))]
+        w = cap.year_coverage(sts, "2025-2026")
+        self.assertTrue(any("ends 21 Sep 2025" in x for x in w))
+
+    def test_year_with_no_statements(self):
+        self.assertIn("no statement covers",
+                      cap.year_coverage([mk(date(2025, 4, 21))], "2030-2031")[0])
+
+    def test_tax_year_all_is_accepted(self):
+        self.assertEqual(cap.tax_year_arg("all"), "all")
+
+
+class SafeWrite(unittest.TestCase):
+    def test_writes_and_leaves_no_temp_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "a.csv"
+            cap.safe_write(p, "x\r\n1\r\n")
+            self.assertEqual(cap.count_rows(p), 1)
+            self.assertEqual([f.name for f in Path(d).iterdir()], ["a.csv"])
+
+    def test_read_only_file_is_refused_and_unchanged(self):
+        if os.geteuid() == 0:
+            self.skipTest("mode bits mean nothing to root")
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "a.csv"
+            p.write_text("old")
+            p.chmod(stat.S_IRUSR)
+            with self.assertRaises(PermissionError):
+                cap.safe_write(p, "new")
+            self.assertEqual(p.read_text(), "old")
+            p.chmod(stat.S_IRUSR | stat.S_IWUSR)
+
+    def test_shrinking_is_refused_unless_forced(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "a.csv"
+            cap.safe_write(p, "h\r\n1\r\n2\r\n3\r\n")
+            problems, _ = cap.check_targets([(p, 2)], force=False)
+            self.assertEqual(len(problems), 1)
+            self.assertEqual(cap.check_targets([(p, 2)], force=True)[0], [])
+            self.assertEqual(cap.check_targets([(p, 3)], force=False)[0], [])
+
+
+class MainModes(unittest.TestCase):
+    def run_main(self, statements, *args):
+        pairs = list(zip(["a.pdf", "b.pdf"], statements))
+        it = iter(s for _, s in pairs)
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(Path, "is_file", return_value=True), \
+             mock.patch.object(cap, "extract_transactions",
+                               side_effect=lambda p: next(it)), \
+             redirect_stdout(out), mock.patch("sys.stderr", err):
+            code = cap.main([n for n, _ in pairs] + list(args))
+        return code, out.getvalue(), err.getvalue()
+
+    def stmts(self, gap=False):
+        row = {"statement_date": date(2025, 4, 21), "posting_date": "2025-04-10",
+               "transaction_date": "", "description": "x",
+               "credit": "", "debit": "1.00"}
+        a = cap.Statement(date(2025, 4, 21), [row], Decimal(0), Decimal(1),
+                          Decimal(0), Decimal(1))
+        b = cap.Statement(date(2025, 7 if gap else 5, 21), [], Decimal(0),
+                          Decimal(0), Decimal(1), Decimal(1))
+        return [a, b]
+
+    def test_output_dash_keeps_stdout_clean(self):
+        code, out, err = self.run_main(self.stmts(), "--output", "-")
+        self.assertEqual(code, 0)
+        self.assertTrue(out.startswith("statement_date,"))
+        self.assertIn("transactions, OK", err)
+
+    def test_gap_writes_and_exits_3(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "all.csv"
+            code, out, _ = self.run_main(self.stmts(gap=True), "--output", str(f))
+            self.assertEqual(code, 3)
+            self.assertIn("MISSING COVERAGE", out)
+            self.assertEqual(cap.count_rows(f), 1)
+
+    def test_check_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            code, out, _ = self.run_main(self.stmts(), "--check")
+            self.assertIn("nothing written", out)
+            self.assertEqual(list(Path(d).iterdir()), [])
+
+    def test_integrity_failure_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "all.csv"
+            a, b = self.stmts()
+            b = b._replace(opening=Decimal(9))      # a month apart, chain broken
+            code, out, _ = self.run_main([a, b], "--output", str(f))
+            self.assertEqual(code, 1)
+            self.assertFalse(f.exists())
+            
 if __name__ == "__main__":
     unittest.main()
