@@ -57,7 +57,7 @@ class Behaviour(unittest.TestCase):
         self.assertEqual(amounts(s.rows),
                          [("100.00", ""), ("", "12.50"), ("", "3.20"),
                           ("", "25.00"), ("5.00", "")])
-        self.assertEqual(s.rows[1]["description"], "SHOP LONDON")
+        self.assertEqual(s.rows[1]["description"], "SHOP LONDON on")
         self.assertEqual(s.rows[1]["transaction_date"], "2025-04-01")
         self.assertEqual(s.rows[0]["transaction_date"], "")
         self.assertEqual((s.paid_in, s.paid_out, s.opening, s.closing),
@@ -66,7 +66,7 @@ class Behaviour(unittest.TestCase):
 
     def test_refund_is_a_credit_by_column(self):
         rows = cap.parse_pages(load()).rows
-        self.assertEqual(rows[4]["description"], "REFUND SHOP")
+        self.assertEqual(rows[4]["description"], "REFUND SHOP on")
         self.assertEqual(amounts(rows)[4], ("5.00", ""))
 
     def test_fixture_has_a_separate_boilerplate_page(self):
@@ -114,7 +114,45 @@ class Behaviour(unittest.TestCase):
             "0|Page 1 of 2", "0|Page 1 of 2\n0|Previous balance £999.99")
         s = cap.parse_pages(load(text))
         self.assertEqual(s.opening, Decimal("200.00"))
-        
+
+    def test_glued_on_is_left_in_description(self):
+        s = cap.parse_pages(mini((0, "Statement date 21 Jul 25"),
+            (390, "21 Jul MERCH      LOCGBRon 20 Jul     9.99")), strict=False)
+        r = s.rows[0]
+        self.assertEqual(r["transaction_date"], "2025-07-20")
+        self.assertTrue(r["description"].endswith("LOCGBRon"))
+
+    def test_spaced_on_is_left_in_description(self):
+        s = cap.parse_pages(mini((0, "Statement date 21 Jul 25"),
+            (390, "21 Jul SHOP Wokingham on 20 Jul 9.99")), strict=False)
+        self.assertEqual(s.rows[0]["description"], "SHOP Wokingham on")
+        self.assertEqual(s.rows[0]["transaction_date"], "2025-07-20")
+
+    def test_any_trailing_date_is_the_transaction_date(self):
+        for loc in ("Brixton", "LONDON", "Abingdonon", "Readingon"):
+            s = cap.parse_pages(mini((0, "Statement date 21 Jul 25"),
+                (390, f"21 Jul SHOP {loc} 20 Jul 9.99")), strict=False)
+            self.assertEqual(s.rows[0]["transaction_date"], "2025-07-20")
+            self.assertEqual(s.rows[0]["description"], f"SHOP {loc}")
+
+    def test_no_trailing_date_leaves_row_unchanged(self):
+        s = cap.parse_pages(mini((0, "Statement date 21 Jul 25"),
+            (390, "21 Jul SHOP LOCATION 9.99")), strict=False)
+        self.assertEqual(s.rows[0]["transaction_date"], "")
+        self.assertEqual(s.rows[0]["description"], "SHOP LOCATION")
+
+    def test_date_after_posting_date_is_left_in_description(self):
+        s = cap.parse_pages(mini((0, "Statement date 21 Jul 25"),
+            (390, "21 Jul SHOP LOCon 25 Jul 9.99")), strict=False)
+        self.assertEqual(s.rows[0]["transaction_date"], "")
+        self.assertTrue(s.rows[0]["description"].endswith("25 Jul"))
+
+    def test_date_more_than_45_days_before_posting_is_left_in_description(self):
+        s = cap.parse_pages(mini((0, "Statement date 21 Jul 25"),
+            (390, "21 Jul SHOP LOCon 01 Jun 9.99")), strict=False)
+        self.assertEqual(s.rows[0]["transaction_date"], "")
+        self.assertTrue(s.rows[0]["description"].endswith("01 Jun"))
+
 class Strictness(unittest.TestCase):
     def fails(self, text):
         with self.assertRaises(cap.StatementError) as cm:

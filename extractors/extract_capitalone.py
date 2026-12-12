@@ -64,8 +64,13 @@ Coverage checks (warnings; the CSV is still written; exit status 3):
     starts after 6 April (or whose start is unknown), ends before 5 April, or
     a requested year with no data.
 
-Error messages contain file names, page and line numbers, never statement text
-or amounts.
+Now transaction_date is filled from any trailing "DD Mon" on a transaction line,
+if it is not after the posting date and no more than 45 days before it. The
+date is removed from the description. Any stray "on" marker is left in the
+description (e.g. "...Abingdonon"). A trailing date outside that range is
+left in the description with a warning, and transaction_date stays blank.
+
+Error messages contain file names, page and line numbers, never statement text or amounts.
 
 Licence: Apache License 2.0
 """
@@ -155,19 +160,12 @@ TRANSACTION_RE = re.compile(
     re.VERBOSE,
 )
 
-ON_DATE_RE = re.compile(
-    r"""
-    ^
-    (?P<description>.*?)
-    \s+on\s+
-    (?P<trans>\d{2}\s+[A-Za-z]{3})
-    $
-    """,
-    re.VERBOSE,
-)
 
 MONTH_RE = "|".join(k for k in MONTHS if len(k) == 3)
 DATED_LINE_RE = re.compile(rf"^\d{{2}}\s+(?:{MONTH_RE})\b")
+TRAILING_DATE_RE = re.compile(
+    rf"^(?P<head>.*?)\s*(?P<trans>\d{{2}}\s+(?:{MONTH_RE}))\s*$"
+)
 AMOUNT_RE = re.compile(r"\d[\d,]*\.\d{2}")
 TOTALS_RE = re.compile(
     r"^\d{2}\s+[A-Za-z]{3}\s+STATEMENT TOTALS\s+(?P<rest>.*)$"
@@ -316,19 +314,23 @@ def parse_pages(pages, strict=True):
             column = column_of(page, ln.x1, page_no, line_no)
 
             body = m.group("body")
-            transaction_date = ""
-            m2 = ON_DATE_RE.match(body)
-            if m2:
-                description = m2.group("description")
-                transaction_date = parse_partial_date(
-                    m2.group("trans"), statement_date
-                ).isoformat()
-            else:
-                description = body
-
             posting_date = parse_partial_date(m.group("posting"), statement_date)
-            amount = f"{money(m.group('amount')):.2f}"
 
+            transaction_date = ""
+            description = body
+            m2 = TRAILING_DATE_RE.match(body)
+            if m2:
+                tdate = parse_partial_date(m2.group("trans"), statement_date)
+                if tdate <= posting_date and (posting_date - tdate).days <= 45:
+                    transaction_date = tdate.isoformat()
+                    description = m2.group("head")
+                else:
+                    warning(f"page {page_no}, line {line_no}: trailing date is "
+                            f"not within 45 days before the posting date; "
+                            f"left in the description")
+
+            amount = f"{money(m.group('amount')):.2f}"
+            
             rows.append(
                 {
                     "statement_date": statement_date,
