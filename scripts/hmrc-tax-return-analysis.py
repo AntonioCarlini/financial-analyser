@@ -91,6 +91,8 @@ def group_lines(chars, gap_factor):
 SHORT_NAMES = [
     (r"^Untaxed UK interest", "Untaxed UK interest earned"),
     (r"^Your date of birth", "Date of birth"),
+    (r"^Your name and address", "Date your address changed"),
+    (r"^Outstanding debt included", "Outstanding debt in your tax code"),
     (r"^Issue address", "Address"),
     (r"employer.s name", "Employer’s name"),
     (r"PAYE tax reference", "Employer PAYE tax reference"),
@@ -123,7 +125,7 @@ def identity(label, text):
         return "National Insurance Number"
     if re.search(r"Unique Taxpayer|\bUTR\b", label, re.IGNORECASE):
         return "UTR"
-    if re.match(r"Your name|Tax year 6 April", label, re.IGNORECASE):
+    if re.match(r"Your name$|Tax year 6 April", label, re.IGNORECASE):
         return "Your name"
     return None
 
