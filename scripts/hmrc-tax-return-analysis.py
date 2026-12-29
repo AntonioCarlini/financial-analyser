@@ -123,12 +123,12 @@ def identity(label, text):
     """Which once-only personal detail a value is, if any."""
     compact = text.replace(" ", "")
     if re.fullmatch(r"[A-Z]{2}\d{6}[A-Z]", compact) or re.search(
-        r"\bNINO\b|National Insurance number", label, re.I
+        r"\bNINO\b|National Insurance number", label, re.IGNORECASE
     ):
         return "National Insurance Number"
-    if re.search(r"Unique Taxpayer|\bUTR\b", label, re.I):
+    if re.search(r"Unique Taxpayer|\bUTR\b", label, re.IGNORECASE):
         return "UTR"
-    if re.match(r"Your name|Tax year 6 April", label, re.I):
+    if re.match(r"Your name|Tax year 6 April", label, re.IGNORECASE):
         return "Your name"
     return None
 
@@ -184,13 +184,13 @@ def describe(value, printed, boxes, middle):
                 break
             wording.append(p["text"].strip())
             last = p["top"]
-    wording = re.sub(r"^%s\s+" % re.escape(box["text"]), "", " ".join(wording))
+    wording = re.sub(rf"^{re.escape(box['text'])}\s+", "", " ".join(wording))
     return box["text"], wording or "(no label found)"
 
 
 def short_name(wording):
     for pattern, name in SHORT_NAMES:
-        if re.search(pattern, wording, re.I):
+        if re.search(pattern, wording, re.IGNORECASE):
             return name
     name = re.split(r" [–—-] |\(|\.\s|\bread the notes\b", wording)[0].strip(" –—-,:")
     name = name or wording
@@ -261,6 +261,10 @@ def tr2_answers(page, values, is_value):
 
 
 def extract(pdf, font_re):
+
+    def is_value(c):
+        return bool(font_re.search(c["fontname"]))
+
     form, form_page = "UNKNOWN", 0
     for number, page in enumerate(pdf.pages, 1):
         # Drop the oversized watermark lettering so it cannot pollute headings.
@@ -270,7 +274,6 @@ def extract(pdf, font_re):
         if found and found.group() != form:
             form, form_page = found.group(), 0
         form_page += 1
-        is_value = lambda c: bool(font_re.search(c["fontname"]))
         values = group_lines([c for c in page.chars if is_value(c)], 2.2)
         printed = group_lines(
             [c for c in page.chars if not is_value(c) and c["text"].strip()], 0.9
@@ -326,11 +329,15 @@ def sectioned(rows):
     sections, employment, previous = [], 0, None
     for row in rows:
         # A new employment starts on each SA102 page that names an employer.
-        if row["form"] == "SA102" and row["page"] != previous:
-            if employment == 0 or any(
-                r["employer"] for r in rows if r["page"] == row["page"]
-            ):
-                employment += 1
+        if (
+            row["form"] == "SA102"
+            and row["page"] != previous
+            and (
+                employment == 0
+                or any(r["employer"] for r in rows if r["page"] == row["page"])
+            )
+        ):
+            employment += 1
         previous = row["page"]
         title = title_of(row, employment)
         if not sections or sections[-1][0][0] != title[0]:
@@ -360,7 +367,7 @@ def print_table(sections):
     total = sum(widths) + 6
 
     def line(row):
-        print("  ".join(c.ljust(w) for c, w in zip(row, widths)).rstrip())
+        print("  ".join(c.ljust(w) for c, w in zip(row, widths, strict=True)).rstrip())
 
     line(heading)
     for (title, page), section in sections:
@@ -396,7 +403,7 @@ def main():
                 year = "-".join(found.groups())
                 break
         for form, form_page, number, box, label, v, printed in extract(
-            pdf, re.compile(args.value_font, re.I)
+            pdf, re.compile(args.value_font, re.IGNORECASE)
         ):
             if year and form == "SA100" and not rows:
                 rows.append(
@@ -414,20 +421,22 @@ def main():
                 unknown.add(number)
             text, key = v["text"], (form, box)
             if form != "SA100" and (
-                re.search(REPEATED_HEADER, label, re.I)
+                re.search(REPEATED_HEADER, label, re.IGNORECASE)
                 or (not box and re.fullmatch(r"\d{10}", text.replace(" ", "")))
             ):
                 continue
-            if key in NOTES_BOXES or re.search(NOTES, label, re.I):
+            if key in NOTES_BOXES or re.search(NOTES, label, re.IGNORECASE):
                 notes.append((form, box, text))  # held for later use
                 continue
             if key in HIDE_IF_ZERO and re.fullmatch(
                 r"[0.]+", re.sub(r"[£,\s]", "", text)
             ):
                 continue
-            if not args.full and re.search(SENSITIVE, label, re.I):
+            if not args.full and re.search(SENSITIVE, label, re.IGNORECASE):
                 continue
-            if re.search(r"date", label, re.I) and re.fullmatch(r"\d{8}", text):
+            if re.search(r"date", label, re.IGNORECASE) and re.fullmatch(
+                r"\d{8}", text
+            ):
                 text = f"{text[:2]}/{text[2:4]}/{text[4:]}"
             pound = any(
                 p["text"].strip().startswith("£")
@@ -438,7 +447,7 @@ def main():
             supplied = (
                 form in SUPPLIED_FORMS
                 or v["top"] == -99
-                or any(re.search(s, label, re.I) for s in SUPPLIED_LABELS)
+                or any(re.search(s, label, re.IGNORECASE) for s in SUPPLIED_LABELS)
             )
             item = BOX_NAMES.get(key) or (
                 label if v["top"] == -99 else short_name(label)
@@ -457,9 +466,11 @@ def main():
                     "form": form,
                     "form_page": form_page,
                     "employer": bool(
-                        form == "SA102" and re.search(r"employer.s name", label, re.I)
+                        form == "SA102"
+                        and re.search(r"employer.s name", label, re.IGNORECASE)
                     ),
-                    "bank": form == "SA100" and bool(re.search(BANK, label, re.I)),
+                    "bank": form == "SA100"
+                    and bool(re.search(BANK, label, re.IGNORECASE)),
                     "money": amount is not None,
                     "cells": [
                         ref,
