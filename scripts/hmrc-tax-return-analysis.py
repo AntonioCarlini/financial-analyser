@@ -331,10 +331,10 @@ def print_table(sections, masked=False):
     if masked:
         for r in rows:
             r["cells"][2] = mask(r["cells"][2])
-    money_width = max([len(r["cells"][2]) for r in rows if r["money"]] + [13])
+    right_width = max([len(r["cells"][2]) for r in rows if r["right"]] + [13])
     for r in rows:
-        if r["money"]:
-            r["cells"][2] = r["cells"][2].rjust(money_width)
+        if r["right"]:
+            r["cells"][2] = r["cells"][2].rjust(right_width)
     widths = [max(len(row[i]) for row in [heading] + [r["cells"] for r in rows]) for i in range(4)]
     total = sum(widths) + 6
 
@@ -417,17 +417,17 @@ def print_comparison(rows_a, rows_b, masked=False):
             if masked:
                 values = [mask(v) for v in values]
             supplied = any(r and r["cells"][3] for r in (row_a, row_b))
-            money = any(r and r["money"] for r in (row_a, row_b))
+            money = any(r and r["right"] for r in (row_a, row_b))
             lines.append(([ref, item, *values, "Supplied" if supplied else ""], money))
         table.append((title, page, lines))
 
-    money_width = max(
+    right_width = max(
         [len(v) for _, _, lines in table for c, m in lines if m for v in c[2:4]] + [13]
     )
     for _, _, lines in table:
         for cells, money in lines:
             if money:
-                cells[2:4] = [v.rjust(money_width) for v in cells[2:4]]
+                cells[2:4] = [v.rjust(right_width) for v in cells[2:4]]
     everything = [heading] + [c for _, _, lines in table for c, _ in lines]
     widths = [max(len(row[i]) for row in everything) for i in range(5)]
     total = sum(widths) + 8
@@ -492,7 +492,7 @@ def analyse(path, args):
                         "form_page": form_page,
                         "employer": False,
                         "bank": False,
-                        "money": False,
+                        "right": False,
                         "cells": [f"{form}/p{form_page:02}", "Tax year", year, ""],
                     }
                 )
@@ -542,7 +542,10 @@ def analyse(path, args):
                         form == "SA102" and re.search(r"employer.s name", label, re.IGNORECASE)
                     ),
                     "bank": form == "SA100" and bool(re.search(BANK, label, re.IGNORECASE)),
-                    "money": amount is not None,
+                    # Amounts, employment details and TR 2 answers share a right-hand edge.
+                    "right": amount is not None
+                    or form == "SA102"
+                    or (form == "SA100" and form_page == 2),
                     "cells": [ref, item, amount or text, "Supplied" if supplied else ""],
                 }
             )
