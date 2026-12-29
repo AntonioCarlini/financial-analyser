@@ -56,9 +56,7 @@ def show_fonts(pdf):
             if len(samples[key]) < 5:
                 samples[key].append(mask(word["text"]))
     for (font, size), n in counts.most_common():
-        print(
-            f"{font:40} {size:5}  {n:5} words  e.g. {' '.join(samples[(font, size)])}"
-        )
+        print(f"{font:40} {size:5}  {n:5} words  e.g. {' '.join(samples[(font, size)])}")
 
 
 def group_lines(chars, gap_factor):
@@ -100,10 +98,7 @@ SHORT_NAMES = [
         r"^Payments to registered pension schemes where basic",
         "Paid into pension (relief at source)",
     ),
-    (
-        r"one.off.{0,3} payments in box 1\b",
-        "One-off payments into pension (part of box 1)",
-    ),
+    (r"one.off.{0,3} payments in box 1\b", "One-off payments into pension (part of box 1)"),
     (r"^Gift Aid payments made in the year", "Gift Aid payments"),
 ]
 
@@ -162,11 +157,7 @@ def describe(value, printed, boxes, middle):
     column = [b for b in boxes if (b["x0"] >= middle) == right]
     above = [b for b in column if b["top"] <= value["top"] + 4]
     lines = sorted(
-        (
-            p
-            for p in printed
-            if (p["x0"] >= middle) == right and re.search(r"[A-Za-z]", p["text"])
-        ),
+        (p for p in printed if (p["x0"] >= middle) == right and re.search(r"[A-Za-z]", p["text"])),
         key=lambda p: (p["top"], p["x0"]),
     )
     if not above:
@@ -224,14 +215,8 @@ def tr2_answers(page, values, is_value):
     headings = []
     for line in printed.extract_text_lines(return_chars=True):
         for right in (False, True):
-            chars = [
-                c
-                for c in line["chars"]
-                if (c["x0"] >= middle) == right and c["size"] > 10
-            ]
-            title = (
-                "".join(c["text"] for c in chars).replace(" ", "").lstrip("0123456789")
-            )
+            chars = [c for c in line["chars"] if (c["x0"] >= middle) == right and c["size"] > 10]
+            title = "".join(c["text"] for c in chars).replace(" ", "").lstrip("0123456789")
             for start, name in TR2_QUESTIONS:
                 if title.startswith(start):
                     headings.append((right, chars[0]["top"], name))
@@ -240,9 +225,7 @@ def tr2_answers(page, values, is_value):
         right = v["x0"] >= middle
         above = [h for h in headings if h[0] == right and h[1] < v["top"]]
         beside = [
-            o
-            for o in options
-            if abs(o["top"] - v["top"]) < 15 and 0 <= v["x0"] - o["x1"] + 3 < 60
+            o for o in options if abs(o["top"] - v["top"]) < 15 and 0 <= v["x0"] - o["x1"] + 3 < 60
         ]
         if above and beside:
             question = max(above, key=lambda h: h[1])[2]
@@ -275,9 +258,7 @@ def extract(pdf, font_re):
             form, form_page = found.group(), 0
         form_page += 1
         values = group_lines([c for c in page.chars if is_value(c)], 2.2)
-        printed = group_lines(
-            [c for c in page.chars if not is_value(c) and c["text"].strip()], 0.9
-        )
+        printed = group_lines([c for c in page.chars if not is_value(c) and c["text"].strip()], 0.9)
         for v in values:
             v["text"] = " ".join(v["text"].split())
         values = [
@@ -291,15 +272,7 @@ def extract(pdf, font_re):
         if form == "SA100" and "What makes up your tax return" in text:
             rows, values = tr2_answers(page, values, is_value)
             for box, name, answer in rows:
-                yield (
-                    form,
-                    form_page,
-                    number,
-                    box,
-                    name,
-                    {"text": answer, "x0": 0, "top": -99},
-                    [],
-                )
+                yield form, form_page, number, box, name, {"text": answer, "x0": 0, "top": -99}, []
         boxes = box_numbers(
             page.filter(lambda o: o.get("object_type") != "char" or not is_value(o))
         )
@@ -332,10 +305,7 @@ def sectioned(rows):
         if (
             row["form"] == "SA102"
             and row["page"] != previous
-            and (
-                employment == 0
-                or any(r["employer"] for r in rows if r["page"] == row["page"])
-            )
+            and (employment == 0 or any(r["employer"] for r in rows if r["page"] == row["page"]))
         ):
             employment += 1
         previous = row["page"]
@@ -360,10 +330,7 @@ def print_table(sections):
     for r in rows:
         if r["money"]:
             r["cells"][2] = r["cells"][2].rjust(money_width)
-    widths = [
-        max(len(row[i]) for row in [heading] + [r["cells"] for r in rows])
-        for i in range(4)
-    ]
+    widths = [max(len(row[i]) for row in [heading] + [r["cells"] for r in rows]) for i in range(4)]
     total = sum(widths) + 6
 
     def line(row):
@@ -377,9 +344,102 @@ def print_table(sections):
             line(row["cells"])
 
 
+def occurrences(keys):
+    """Number repeated keys, so the second "Address" line matches the second."""
+    seen = {}
+    for key in keys:
+        seen[key] = seen.get(key, 0) + 1
+        yield key, seen[key]
+
+
+def merge(a, b):
+    """Pair up two lists of (key, value), keeping each list's order where possible."""
+    in_a, in_b = dict(a), dict(b)
+    order = [key for key, _ in a]
+    position = 0
+    for key, _ in b:
+        if key in in_a:
+            position = max(position, order.index(key) + 1)
+        else:
+            order.insert(position, key)
+            position += 1
+    return [(key, in_a.get(key), in_b.get(key)) for key in order]
+
+
+def item_key(row):
+    # Digits are ignored because wording can mention the year or another box.
+    return row["form"], re.sub(r"\d+", "", row["cells"][1].lower())
+
+
+def keyed_sections(rows):
+    """Sections keyed so that the same employment or topic matches across returns."""
+    keys, sections = [], sectioned(rows)
+    for (title, _), section in sections:
+        if title.startswith("EMPLOYMENT"):
+            found = {r["cells"][1]: r["cells"][2].strip().lower() for r in section}
+            employer = found.get("Employer PAYE tax reference") or found.get("Employer’s name")
+            keys.append(("EMPLOYMENT", employer))
+        else:
+            keys.append((title, None))
+    return list(zip(occurrences(keys), sections, strict=True))
+
+
+def print_comparison(rows_a, rows_b):
+    heading = ["Form/Page/Box", "Item", "Return A", "Return B", "Source"]
+    table, employment, address_seen = [], 0, False
+    for (key, _), a, b in merge(keyed_sections(rows_a), keyed_sections(rows_b)):
+        title, page = (a or b)[0]
+        if key[0] == "EMPLOYMENT":
+            employment += 1
+            title = f"EMPLOYMENT {employment}"
+        lines = []
+        pairs = [
+            list(zip(occurrences(map(item_key, x[1])), x[1], strict=True)) if x else []
+            for x in (a, b)
+        ]
+        for _, row_a, row_b in merge(*pairs):
+            row = row_a or row_b
+            ref, item = row["cells"][:2]
+            # Box numbers can move between years: show B's too when it differs.
+            if row_a and row_b:
+                box_a, box_b = (r["cells"][0].partition("/")[2] for r in (row_a, row_b))
+                if box_a != box_b:
+                    ref += f" (B: {box_b})"
+            if item == "Address":
+                item = "" if address_seen else item
+                address_seen = True
+            values = [r["cells"][2] if r else "-" for r in (row_a, row_b)]
+            supplied = any(r and r["cells"][3] for r in (row_a, row_b))
+            money = any(r and r["money"] for r in (row_a, row_b))
+            lines.append(([ref, item, *values, "Supplied" if supplied else ""], money))
+        table.append((title, page, lines))
+
+    money_width = max(
+        [len(v) for _, _, lines in table for c, m in lines if m for v in c[2:4]] + [13]
+    )
+    for _, _, lines in table:
+        for cells, money in lines:
+            if money:
+                cells[2:4] = [v.rjust(money_width) for v in cells[2:4]]
+    everything = [heading] + [c for _, _, lines in table for c, _ in lines]
+    widths = [max(len(row[i]) for row in everything) for i in range(5)]
+    total = sum(widths) + 8
+
+    def line(row):
+        print("  ".join(c.ljust(w) for c, w in zip(row, widths, strict=True)).rstrip())
+
+    line(heading)
+    for title, page, lines in table:
+        suffix = f" ({page})" if page else ""
+        print(f"-- {title} ".ljust(total - len(suffix), "-") + suffix)
+        for cells, _ in lines:
+            line(cells)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("pdf")
+    ap.add_argument("pdf", help="tax return (Return A)")
+    ap.add_argument("pdf_b", nargs="?", help="second return to show alongside (Return B)")
     ap.add_argument(
         "--full",
         action=argparse.BooleanOptionalAction,
@@ -390,15 +450,26 @@ def main():
     ap.add_argument("--value-font", default=DEFAULT_VALUE_FONT, help="font name regex")
     args = ap.parse_args()
 
-    with pdfplumber.open(args.pdf) as pdf:
-        if args.fonts:
-            return show_fonts(pdf)
+    if args.fonts:
+        with pdfplumber.open(args.pdf) as pdf:
+            show_fonts(pdf)
+        return
+    rows = analyse(args.pdf, args)
+    if args.pdf_b:
+        rows_b = analyse(args.pdf_b, args)
+        print(f"Return A: {args.pdf}\nReturn B: {args.pdf_b}\n")
+        print_comparison(rows, rows_b)
+    else:
+        print_table(sectioned(rows))
+
+
+def analyse(path, args):
+    """Read one return into a list of rows."""
+    with pdfplumber.open(path) as pdf:
         rows, notes, unknown, seen = [], [], set(), set()
         year = None
         for page in pdf.pages:
-            found = re.search(
-                r"6 April (\d{4}) to 5 April (\d{4})", page.extract_text() or ""
-            )
+            found = re.search(r"6 April (\d{4}) to 5 April (\d{4})", page.extract_text() or "")
             if found:
                 year = "-".join(found.groups())
                 break
@@ -428,15 +499,11 @@ def main():
             if key in NOTES_BOXES or re.search(NOTES, label, re.IGNORECASE):
                 notes.append((form, box, text))  # held for later use
                 continue
-            if key in HIDE_IF_ZERO and re.fullmatch(
-                r"[0.]+", re.sub(r"[£,\s]", "", text)
-            ):
+            if key in HIDE_IF_ZERO and re.fullmatch(r"[0.]+", re.sub(r"[£,\s]", "", text)):
                 continue
             if not args.full and re.search(SENSITIVE, label, re.IGNORECASE):
                 continue
-            if re.search(r"date", label, re.IGNORECASE) and re.fullmatch(
-                r"\d{8}", text
-            ):
+            if re.search(r"date", label, re.IGNORECASE) and re.fullmatch(r"\d{8}", text):
                 text = f"{text[:2]}/{text[2:4]}/{text[4:]}"
             pound = any(
                 p["text"].strip().startswith("£")
@@ -449,9 +516,7 @@ def main():
                 or v["top"] == -99
                 or any(re.search(s, label, re.IGNORECASE) for s in SUPPLIED_LABELS)
             )
-            item = BOX_NAMES.get(key) or (
-                label if v["top"] == -99 else short_name(label)
-            )
+            item = BOX_NAMES.get(key) or (label if v["top"] == -99 else short_name(label))
             who = identity(label, text)
             if who:
                 if who in seen:
@@ -466,29 +531,18 @@ def main():
                     "form": form,
                     "form_page": form_page,
                     "employer": bool(
-                        form == "SA102"
-                        and re.search(r"employer.s name", label, re.IGNORECASE)
+                        form == "SA102" and re.search(r"employer.s name", label, re.IGNORECASE)
                     ),
-                    "bank": form == "SA100"
-                    and bool(re.search(BANK, label, re.IGNORECASE)),
+                    "bank": form == "SA100" and bool(re.search(BANK, label, re.IGNORECASE)),
                     "money": amount is not None,
-                    "cells": [
-                        ref,
-                        item,
-                        amount or text,
-                        "Supplied" if supplied else "",
-                    ],
+                    "cells": [ref, item, amount or text, "Supplied" if supplied else ""],
                 }
             )
-        if rows:
-            print_table(sectioned(rows))
     if unknown:
-        print(
-            f"WARNING: no form code found for PDF pages {sorted(unknown)}",
-            file=sys.stderr,
-        )
+        print(f"WARNING: {path}: no form code on PDF pages {sorted(unknown)}", file=sys.stderr)
     if not rows:
-        sys.exit("No values found. Run with --fonts, then set --value-font.")
+        sys.exit(f"{path}: no values found. Run with --fonts, then set --value-font.")
+    return rows
 
 
 if __name__ == "__main__":
