@@ -316,7 +316,7 @@ def sectioned(rows):
     return [(t, sorted(r, key=lambda x: not x["employer"])) for t, r in sections]
 
 
-def print_table(sections):
+def print_table(sections, masked=False):
     heading = ["Form/Page/Box", "Item", "Amount", "Source"]
     rows = [r for _, section in sections for r in section]
     # Show "Issue address" on the first line of the address only.
@@ -326,6 +326,9 @@ def print_table(sections):
             if address_seen:
                 r["cells"][1] = ""
             address_seen = True
+    if masked:
+        for r in rows:
+            r["cells"][2] = mask(r["cells"][2])
     money_width = max([len(r["cells"][2]) for r in rows if r["money"]] + [13])
     for r in rows:
         if r["money"]:
@@ -384,7 +387,7 @@ def keyed_sections(rows):
     return list(zip(occurrences(keys), sections, strict=True))
 
 
-def print_comparison(rows_a, rows_b):
+def print_comparison(rows_a, rows_b, masked=False):
     heading = ["Form/Page/Box", "Item", "Return A", "Return B", "Source"]
     table, employment, address_seen = [], 0, False
     for (key, _), a, b in merge(keyed_sections(rows_a), keyed_sections(rows_b)):
@@ -409,6 +412,8 @@ def print_comparison(rows_a, rows_b):
                 item = "" if address_seen else item
                 address_seen = True
             values = [r["cells"][2] if r else "-" for r in (row_a, row_b)]
+            if masked:
+                values = [mask(v) for v in values]
             supplied = any(r and r["cells"][3] for r in (row_a, row_b))
             money = any(r and r["money"] for r in (row_a, row_b))
             lines.append(([ref, item, *values, "Supplied" if supplied else ""], money))
@@ -448,6 +453,7 @@ def main():
     )
     ap.add_argument("--fonts", action="store_true", help="list fonts, values masked")
     ap.add_argument("--value-font", default=DEFAULT_VALUE_FONT, help="font name regex")
+    ap.add_argument("--mask", action="store_true", help="hide values, so output can be shared")
     args = ap.parse_args()
 
     if args.fonts:
@@ -458,9 +464,9 @@ def main():
     if args.pdf_b:
         rows_b = analyse(args.pdf_b, args)
         print(f"Return A: {args.pdf}\nReturn B: {args.pdf_b}\n")
-        print_comparison(rows, rows_b)
+        print_comparison(rows, rows_b, args.mask)
     else:
-        print_table(sectioned(rows))
+        print_table(sectioned(rows), args.mask)
 
 
 def analyse(path, args):
