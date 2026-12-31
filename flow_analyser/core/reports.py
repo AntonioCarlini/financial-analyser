@@ -1,13 +1,13 @@
 from decimal import Decimal
 from collections import defaultdict
 
-from financial_statement_analyser.core.types import (
+from flow_analyser.core.types import (
     AnalysisResult,
     ControlFile,
     Transaction,
 )
-from financial_statement_analyser.core.analysis import match_rule
-from financial_statement_analyser.core.utils import print_error
+from flow_analyser.core.analysis import match_rule
+from flow_analyser.core.utils import print_error
 
 def print_analysis_report(result, control, ownership_report=None):
     """

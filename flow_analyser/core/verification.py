@@ -2,7 +2,7 @@ from collections import defaultdict
 from datetime import datetime
 from decimal import Decimal
 
-from financial_statement_analyser.core.utils import print_pass, print_warning
+from flow_analyser.core.utils import print_pass, print_warning
 
 ALLOWED_DAYS_GAP_AT_START = 9
 ALLOWED_DAYS_GAP_AT_END = 5

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-financial-statement-analyser-control-file-checker.py
+flow-analyser-control-file-checker.py
 
-Strict validator for control.yaml used by financial-statement-analyser.py.
+Strict validator for control.yaml used by flow-analyser.py.
 
 Checks for:
 - Required top-level keys: defaults, people, categories, rules
@@ -714,7 +714,7 @@ def validate_match(match_data, rule_id, errors):
 def main():
     """Parse arguments and run the validator."""
     parser = argparse.ArgumentParser(
-        description="Strictly validate control.yaml for financial-statement-analyser.py"
+        description="Strictly validate control.yaml for flow-analyser.py"
     )
     parser.add_argument(
         "control_file",

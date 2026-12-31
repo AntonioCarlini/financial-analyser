@@ -2,14 +2,14 @@ from datetime import datetime
 from decimal import Decimal
 from collections import defaultdict
 
-from financial_statement_analyser.core.types import (
+from flow_analyser.core.types import (
     AnalysisResult,
     CategorySummary,
     ControlFile,
     Rule,
     Transaction,
 )
-from financial_statement_analyser.core.utils import parse_date, parse_tax_year
+from flow_analyser.core.utils import parse_date, parse_tax_year
 
 CONDITION_CHECKERS = {}
 

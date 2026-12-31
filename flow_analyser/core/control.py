@@ -1,7 +1,7 @@
 import os
 import yaml
 
-from financial_statement_analyser.core.types import (
+from flow_analyser.core.types import (
     Category,
     ControlFile,
     MatchCondition,

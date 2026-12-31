@@ -2,8 +2,8 @@ import csv
 from datetime import datetime
 from decimal import Decimal
 
-from financial_statement_analyser.core.types import Transaction
-from financial_statement_analyser.core.utils import print_pass, print_warning
+from flow_analyser.core.types import Transaction
+from flow_analyser.core.utils import print_pass, print_warning
 
 
 # Exact header lists for format detection

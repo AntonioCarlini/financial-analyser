@@ -1,4 +1,4 @@
-# Financial statement analyser
+# Financial flow analyser
 
 Analyses money flows: bank accounts and credit cards. It reads CSV statements, classifies
 every transaction using rules you write in YAML, and reports on them by category, by month
@@ -20,11 +20,11 @@ All work is organised by UK tax year (6 April to 5 April).
 
 | Script | Purpose |
 |---|---|
-| `financial-statement-analyser.py` | The main analysis: loads statements, classifies them, prints reports. |
-| `financial-statement-analyser-control-file-checker.py` | Strict validator for `control.yaml`. See [known gaps](#known-gaps): it is currently out of step with the main script. |
+| `flow-analyser.py` | The main analysis: loads statements, classifies them, prints reports. |
+| `flow-analyser-control-file-checker.py` | Strict validator for `control.yaml`. See [known gaps](#known-gaps): it is currently out of step with the main script. |
 | `find-specified-transactions.py` | Lists transactions above or below an amount, optionally filtered by category or facet. |
 
-The code is in the `financial_statement_analyser/` package (`core/` for analysis and reports,
+The code is in the `flow_analyser/` package (`core/` for analysis and reports,
 `loaders/` for statement formats).
 
 ## Supported statement types
@@ -59,18 +59,18 @@ Amex and Capital One provide no running balance, so balances are recorded as zer
 
 ```
 # Everything in a data file, with the category summary
-python financial-statement-analyser.py --data-file data.yaml --analyse
+python flow-analyser.py --data-file data.yaml --analyse
 
 # One tax year, with the per-owner breakdown
-python financial-statement-analyser.py --data-file data.yaml --tax-year 2024-2025 \
+python flow-analyser.py --data-file data.yaml --tax-year 2024-2025 \
     --analyse --ownership-report
 
 # A facet report (for example the IHT group), for one owner
-python financial-statement-analyser.py --data-file data.yaml --analyse \
+python flow-analyser.py --data-file data.yaml --analyse \
     --facet-report IHT --ownership-report AB
 
 # A single statement, without a data file (bank-lloyds unless --statement-type is given)
-python financial-statement-analyser.py --statement lloyds.csv --control-file control.yaml --analyse
+python flow-analyser.py --statement lloyds.csv --control-file control.yaml --analyse
 ```
 
 Main options:
@@ -227,7 +227,7 @@ These come from reading and running the code, and are listed so they are not a s
   main script, which always requires `IHT_`.
 - **`--print-report` is meant to be a flag** but is currently defined to take a value, so it
   must be written `--print-report yes`.
-- **The header of `financial-statement-analyser.py` over-promises.** It describes verifying
+- **The header of `flow-analyser.py` over-promises.** It describes verifying
   statement order, recalculating balances and reconciling a ledger. Those functions exist in
   `core/verification.py`, but the main script no longer calls them (apart from the tax-year
   check in `--statement` mode).

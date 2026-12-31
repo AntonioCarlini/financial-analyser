@@ -1,7 +1,7 @@
 # Extractors
 
 Standalone scripts that turn an incoming statement format (usually PDF) into CSV
-files that the [financial statement analyser](README.financial_statement_analyser.md)
+files that the [financial flow analyser](README.flow_analyser.md)
 can load. They run before the analyser: the analyser's loaders read the CSV, not the
 original file.
 

@@ -25,12 +25,12 @@ import os
 import sys
 from decimal import Decimal
 
-from financial_statement_analyser.core.data import load_data_file
-from financial_statement_analyser.core.control import load_control_file, get_rules_for_type
-from financial_statement_analyser.core.analysis import match_rule
-from financial_statement_analyser.core.types import AnalysisResults
-from financial_statement_analyser.core.utils import parse_decimal, print_error
-from financial_statement_analyser.loaders import load_statement_by_type
+from flow_analyser.core.data import load_data_file
+from flow_analyser.core.control import load_control_file, get_rules_for_type
+from flow_analyser.core.analysis import match_rule
+from flow_analyser.core.types import AnalysisResults
+from flow_analyser.core.utils import parse_decimal, print_error
+from flow_analyser.loaders import load_statement_by_type
 
 
 def get_signed_amount(tx):

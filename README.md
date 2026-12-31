@@ -5,7 +5,7 @@ parts. They are independent of each other.
 
 | Part | What it is for | Start here |
 |---|---|---|
-| **Financial statement analyser** | Money flows: bank accounts and credit cards. Categorises transactions, produces monthly income and expenditure summaries, and splits transactions between owners for shared finances. | [README.financial_statement_analyser.md](README.financial_statement_analyser.md) |
+| **Financial flow analyser** | Money flows: bank accounts and credit cards. Categorises transactions, produces monthly income and expenditure summaries, and splits transactions between owners for shared finances. | [README.flow_analyser.md](README.flow_analyser.md) |
 | **Statement ingester** | Investments and pensions: reads statements (PDF) from different providers and turns them into uniform, date-ordered CSV tables, so the performance of an individual GIA, ISA or pension can be checked and analysed, and consolidated across providers and people. | [README.statements_ingest.md](README.statements_ingest.md) |
 
 The analyser looks at where money goes. The ingester looks at what money in investment
@@ -20,10 +20,10 @@ docs/                                documentation and examples
 extractors/                          standalone scripts: statement PDFs -> CSV for the analyser
 tests/extractors/                    tests for the extractors (see README.extractors.md)
 
-financial_statement_analyser/        analyser package (core, loaders, validators)
+flow_analyser/                       money flow analyser package (core, loaders, validators)
 
-financial-statement-analyser.py      analyser: main script
-financial-statement-analyser-control-file-checker.py
+flow-analyser.py                     analyser: main script
+flow-analyser-control-file-checker.py
                                      analyser: strict validator for control.yaml
 find-specified-transactions.py       analyser: find transactions above/below a threshold
 

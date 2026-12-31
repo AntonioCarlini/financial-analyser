@@ -1,12 +1,12 @@
-from financial_statement_analyser.core.utils import print_error
+from flow_analyser.core.utils import print_error
 
 import csv
 from datetime import datetime
 from decimal import Decimal
 
-from financial_statement_analyser.core.types import Transaction
-from financial_statement_analyser.core.utils import print_pass, print_warning, parse_decimal
-from financial_statement_analyser.core.control import get_cardholder_mapping
+from flow_analyser.core.types import Transaction
+from flow_analyser.core.utils import print_pass, print_warning, parse_decimal
+from flow_analyser.core.control import get_cardholder_mapping
 
 
 def load_statement_amex(filename, verbose, stats, control, statement_type):

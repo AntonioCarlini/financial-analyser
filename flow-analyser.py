@@ -141,7 +141,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
-from financial_statement_analyser.core.types import (
+from flow_analyser.core.types import (
     AnalysisResult,
     AnalysisResults,
     Category,
@@ -153,7 +153,7 @@ from financial_statement_analyser.core.types import (
     Transaction,
 )
 
-from financial_statement_analyser.core.utils import (
+from flow_analyser.core.utils import (
     print_pass,
     print_warning,
     print_error,
@@ -163,14 +163,14 @@ from financial_statement_analyser.core.utils import (
     parse_decimal,
 )
 
-from financial_statement_analyser.core.analysis import (
+from flow_analyser.core.analysis import (
     match_rule,
     resolve_ownership,
     analyse_transactions,
     merge_analysis_results,
 )
 
-from financial_statement_analyser.core.reports import (
+from flow_analyser.core.reports import (
     print_analysis_report,
     print_category_debug,
     print_description_debug,
@@ -179,18 +179,18 @@ from financial_statement_analyser.core.reports import (
     validate_compulsory_facets,
 )
 
-from financial_statement_analyser.core.control import (
+from flow_analyser.core.control import (
     load_control_file,
     load_rules_file,
     get_rules_for_type,
 )
 
-from financial_statement_analyser.loaders import load_statement_by_type
-from financial_statement_analyser.loaders.lloyds import validate_transaction_types
-from financial_statement_analyser.core.data import load_data_file, list_data_file_info
-from financial_statement_analyser.core.reports import print_report, print_monthly_summary
+from flow_analyser.loaders import load_statement_by_type
+from flow_analyser.loaders.lloyds import validate_transaction_types
+from flow_analyser.core.data import load_data_file, list_data_file_info
+from flow_analyser.core.reports import print_report, print_monthly_summary
 
-from financial_statement_analyser.core.verification import (
+from flow_analyser.core.verification import (
     verify_reverse_chronological_order,
     verify_tax_year,
     verify_balances,
