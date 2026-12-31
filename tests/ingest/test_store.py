@@ -9,8 +9,8 @@ import unittest
 from decimal import Decimal as D
 from pathlib import Path
 
-from statements_ingest.models import ParsedAccount, PeriodTotal, Position, Transaction
-from statements_ingest.store import Store, StoreError, find_gaps, find_range_gaps
+from statement_ingester.models import ParsedAccount, PeriodTotal, Position, Transaction
+from statement_ingester.store import Store, StoreError, find_gaps, find_range_gaps
 
 from .support import fixture_cases, parse
 

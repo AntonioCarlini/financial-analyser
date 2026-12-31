@@ -7,8 +7,8 @@ from dataclasses import fields, is_dataclass
 from decimal import Decimal
 from pathlib import Path
 
-from statements_ingest.models import validate_account
-from statements_ingest.providers import PROVIDERS
+from statement_ingester.models import validate_account
+from statement_ingester.providers import PROVIDERS
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

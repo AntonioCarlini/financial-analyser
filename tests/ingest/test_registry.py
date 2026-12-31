@@ -2,8 +2,8 @@
 
 import unittest
 
-from statements_ingest.discovery import Discoverer
-from statements_ingest.providers import DOCUMENT_TYPES, PROVIDERS
+from statement_ingester.discovery import Discoverer
+from statement_ingester.providers import DOCUMENT_TYPES, PROVIDERS
 
 
 class RegistryTests(unittest.TestCase):

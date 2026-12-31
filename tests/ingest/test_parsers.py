@@ -14,8 +14,8 @@ then review the diff in git before committing.
 import re
 import unittest
 
-from statements_ingest.models import ACCOUNT_TYPES, TRANSACTION_KINDS, validate_account
-from statements_ingest.providers import PROVIDERS
+from statement_ingester.models import ACCOUNT_TYPES, TRANSACTION_KINDS, validate_account
+from statement_ingester.providers import PROVIDERS
 
 from .support import FIXTURES, canonical, dump, fixture_cases, parse, update_golden_requested
 

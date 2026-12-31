@@ -13,8 +13,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from statements_ingest.__main__ import main
-from statements_ingest.providers.scottishwidows import ScottishWidowsContractNoteParser
+from statement_ingester.__main__ import main
+from statement_ingester.providers.scottishwidows import ScottishWidowsContractNoteParser
 
 FIXTURES = Path(__file__).parent / "fixtures" / "scottishwidows"
 SCHEME = "Example Group Pension Scheme"          # as printed in the fixtures

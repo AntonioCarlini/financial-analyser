@@ -10,9 +10,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from statements_ingest.__main__ import main
-from statements_ingest.providers.freetrade import FreetradeParser
-from statements_ingest.providers.trading212 import Trading212Parser
+from statement_ingester.__main__ import main
+from statement_ingester.providers.freetrade import FreetradeParser
+from statement_ingester.providers.trading212 import Trading212Parser
 
 from .support import FIXTURES
 

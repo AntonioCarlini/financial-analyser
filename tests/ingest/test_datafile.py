@@ -1,4 +1,4 @@
-"""Tests for statements_ingest.datafile (loader and validator for the data file).
+"""Tests for statement_ingester.datafile (loader and validator for the data file).
 
 Everything uses synthetic empty files in a temporary directory: the loader
 only expands globs, so no statement contents are needed.
@@ -9,7 +9,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from statements_ingest.datafile import DataFileError, load_data_file
+from statement_ingester.datafile import DataFileError, load_data_file
 
 TYPES = {
     "freetrade-statement",

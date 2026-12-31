@@ -1,4 +1,4 @@
-# Tests for `statements_ingest`
+# Tests for `statement_ingester`
 
 Everything in this directory tests the statement ingester (provider statements -> consolidated
 CSVs) and nothing else. Tests for other parts of the repo belong in their own sibling directory
@@ -17,7 +17,7 @@ Run:
 |---|---|---|
 | `test_parsers.py` | each provider's `parse_text`: golden output + rules every provider must obey | fixtures only |
 | `test_store.py` | merge / ordering / idempotence / provider isolation of the CSV store | model classes |
-| `test_cli.py` | directory mode (`python -m statements_ingest DIR ...`) end to end, with text standing in for PDFs | fixtures |
+| `test_cli.py` | directory mode (`python -m statement_ingester DIR ...`) end to end, with text standing in for PDFs | fixtures |
 | `test_datafile.py` | the data-file loader and validator: the good case, relative paths, every rejection, YAML hints, all problems reported together, no file contents in messages | synthetic empty files in a temporary directory |
 | `test_cli_datafile.py` | data-file mode through `main()` with a toy adapter and a fake store (orchestration only: one store, one save, one summary, constraints, mismatches, the `prepare()` scheme check, dry run) | no fixtures, no real store |
 | `test_registry.py` | `PROVIDERS` and `DOCUMENT_TYPES` agree, document-type naming, every discoverer is a `Discoverer` | the registries |
@@ -35,7 +35,7 @@ end-to-end file like `test_scottishwidows_cli.py`; orchestration and constraint 
 
 `fixtures/<provider>/NAME.txt` is synthetic text laid out like the text the adapter receives
 (the extracted PDF text, or the CSV itself), with `NAME.expected.json` beside it. `<provider>`
-must be a key in `statements_ingest.providers.PROVIDERS`. Never put real statement text here.
+must be a key in `statement_ingester.providers.PROVIDERS`. Never put real statement text here.
 For providers whose reports do not say what kind of account they are (`needs_account_type`),
 the tests apply `ISA`, as `--account-type ISA` would. Fixtures need not be PDF text:
 InvestEngine's are CSV. A multi-page document marks its page boundaries the way the adapter's

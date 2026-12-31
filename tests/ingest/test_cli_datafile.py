@@ -14,10 +14,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from statements_ingest import __main__ as cli
-from statements_ingest.discovery import CsvFileDiscoverer, SourceFile
-from statements_ingest.models import ParsedAccount, ParsedDocument, Transaction
-from statements_ingest.providers import DOCUMENT_TYPES, PROVIDERS
+from statement_ingester import __main__ as cli
+from statement_ingester.discovery import CsvFileDiscoverer, SourceFile
+from statement_ingester.models import ParsedAccount, ParsedDocument, Transaction
+from statement_ingester.providers import DOCUMENT_TYPES, PROVIDERS
 
 LIST_FIELDS = {"positions", "totals", "transactions", "warnings", "notes", "accounts"}
 

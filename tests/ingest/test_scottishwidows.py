@@ -7,8 +7,8 @@ import unittest
 from decimal import Decimal as D
 from pathlib import Path
 
-from statements_ingest.discovery import ContractNoteDiscoverer
-from statements_ingest.providers.scottishwidows import ScottishWidowsContractNoteParser, isin_ok
+from statement_ingester.discovery import ContractNoteDiscoverer
+from statement_ingester.providers.scottishwidows import ScottishWidowsContractNoteParser, isin_ok
 
 FIXTURES = Path(__file__).parent / "fixtures" / "scottishwidows"
 parse = ScottishWidowsContractNoteParser.parse_text

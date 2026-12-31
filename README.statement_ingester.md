@@ -1,4 +1,4 @@
-# Statement ingester (`statements_ingest`)
+# Statement ingester (`statement_ingester`)
 
 Reads statements from investment and pension providers (PDFs and CSVs today) and turns them
 into uniform, date-ordered CSV tables. The tables are meant for analysis with other tools:
@@ -40,7 +40,7 @@ A YAML file says where the statements are and what they are, so that every provi
 and person is ingested in one run, into one store:
 
 ```
-python -m statements_ingest --data-file ~/finance/ingest.yaml --dry-run
+python -m statement_ingester --data-file ~/finance/ingest.yaml --dry-run
 ```
 
 ```yaml
@@ -93,16 +93,16 @@ How the data file behaves:
 ### For one directory and one provider
 
 ```
-python -m statements_ingest ~/statements/freetrade --provider freetrade \
+python -m statement_ingester ~/statements/freetrade --provider freetrade \
     --store ~/finance-data --person AB --account-ref <your-account-reference> --dry-run
 
-python -m statements_ingest ~/statements/trading212 --provider trading212 \
+python -m statement_ingester ~/statements/trading212 --provider trading212 \
     --store ~/finance-data --person AB --dry-run
 
-python -m statements_ingest ~/statements/investengine --provider investengine \
+python -m statement_ingester ~/statements/investengine --provider investengine \
     --store ~/finance-data --person AB --account-type ISA --dry-run
 
-python -m statements_ingest ~/statements/scottishwidows --provider scottishwidows \
+python -m statement_ingester ~/statements/scottishwidows --provider scottishwidows \
     --store ~/finance-data --person AB --dry-run
 ```
 
@@ -309,7 +309,7 @@ balances. Keep all of them outside the repository (see the
 See [docs/adding_a_provider.md](docs/adding_a_provider.md) for the full process, with a tested
 toy adapter. In outline:
 
-1. Create `statements_ingest/providers/<name>.py` with a class that has `name`, `version`,
+1. Create `statement_ingester/providers/<name>.py` with a class that has `name`, `version`,
    `coverage` (`"monthly"`, `"ranges"` or `"events"`), a `discoverer`, `read(path)` and a pure
    `parse_text(text)` returning a `ParsedDocument`. `parse_text` must not touch the
    filesystem, so it can be tested without real files. Set `needs_account_type = True` if the
@@ -331,7 +331,7 @@ before it is fixed.
 ## Package layout
 
 ```
-statements_ingest/
+statement_ingester/
   __main__.py        command line, cross-checks, reporting
   datafile.py        loader and validator for the YAML data file (needs pyyaml)
   models.py          the common data model and the hard consistency checks

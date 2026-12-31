@@ -1,10 +1,10 @@
 # Adding a provider to the statement ingester
 
-How to teach `statements_ingest` to read statements from a new provider (a broker, an
+How to teach `statement_ingester` to read statements from a new provider (a broker, an
 ISA or SIPP platform, a pension scheme). Read it top to bottom the first time; after that
 the [checklist](#checklist) is enough.
 
-Back to [README.statements_ingest.md](../README.statements_ingest.md).
+Back to [README.statement_ingester.md](../README.statement_ingester.md).
 
 ## The idea in one paragraph
 
@@ -131,7 +131,7 @@ balance, parts adding up to a total, quantity times price) and decide each one.
 
 ## Step 3: write the adapter
 
-Create `statements_ingest/providers/<name>.py`. An adapter is a class with these members:
+Create `statement_ingester/providers/<name>.py`. An adapter is a class with these members:
 
 | Member | Meaning |
 |---|---|
@@ -296,7 +296,7 @@ document whose contents disagree.
 
 ## Step 5: register it
 
-In `statements_ingest/providers/__init__.py`, import the class and add it to the
+In `statement_ingester/providers/__init__.py`, import the class and add it to the
 `PROVIDERS` tuple. `--provider` then accepts it, and the shared tests start applying to it.
 
 ## Step 6: fixtures and tests
@@ -372,7 +372,7 @@ sale was added.
 Always look before you write:
 
 ```
-python -m statements_ingest <folder> --provider <name> --store <store> --person AB --dry-run
+python -m statement_ingester <folder> --provider <name> --store <store> --person AB --dry-run
 ```
 
 Read every `REJECTED` and `check:` line. Because messages are masked they are safe to share.
@@ -388,7 +388,7 @@ read the blessed output before trusting it.
 
 ## Step 8: document it
 
-In `README.statements_ingest.md`: add the provider to the supported-sources table, add a
+In `README.statement_ingester.md`: add the provider to the supported-sources table, add a
 paragraph under provider notes (file naming, what it gives, any command-line options it needs,
 the wording understood so far), and add anything unverified to the known limitations.
 

@@ -21,7 +21,7 @@ import os
 import unittest
 from pathlib import Path
 
-from statements_ingest.providers import PROVIDERS
+from statement_ingester.providers import PROVIDERS
 
 from .support import canonical, dump, update_golden_requested
 

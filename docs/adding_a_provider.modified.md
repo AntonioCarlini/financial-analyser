@@ -1,10 +1,10 @@
 # Adding a provider to the statement ingester
 
-How to teach `statements_ingest` to read statements from a new provider (a broker, an
+How to teach `statement_ingester` to read statements from a new provider (a broker, an
 ISA or SIPP platform, a pension scheme). Read it top to bottom the first time; after that
 the [checklist](#checklist) is enough.
 
-Back to [README.statements_ingest.md](../README.statements_ingest.md).
+Back to [README.statement_ingester.md](../README.statement_ingester.md).
 
 ## The idea in one paragraph
 
@@ -144,7 +144,7 @@ balance, parts adding up to a total, quantity times price) and decide each one.
 
 ## Step 3: write the adapter
 
-Create `statements_ingest/providers/<name>.py`. An adapter is a class with these members:
+Create `statement_ingester/providers/<name>.py`. An adapter is a class with these members:
 
 | Member | Meaning |
 |---|---|
@@ -315,7 +315,7 @@ filename cross-check.
 
 ## Step 5: register it
 
-In `statements_ingest/providers/__init__.py`, import the class and add it to both registries:
+In `statement_ingester/providers/__init__.py`, import the class and add it to both registries:
 
 - `PROVIDERS`, keyed by the provider name. `--provider` accepts it, and it is stored in every
   row, so never rename it.
@@ -414,13 +414,13 @@ from `prepare()` must fail three tests.
 Always look before you write. With a data file (the normal way):
 
 ```
-python -m statements_ingest --data-file ingest.yaml --dry-run
+python -m statement_ingester --data-file ingest.yaml --dry-run
 ```
 
 Or, for an ad hoc run over one folder:
 
 ```
-python -m statements_ingest <folder> --provider <name> --store <store> --person AB --dry-run
+python -m statement_ingester <folder> --provider <name> --store <store> --person AB --dry-run
 ```
 
 Read every `REJECTED`, `EMPTY` and `check:` line. Because messages are masked they are safe to
@@ -438,7 +438,7 @@ output before trusting it.
 
 ## Step 8: document it
 
-In `README.statements_ingest.md`: add the provider to the supported-sources table, add a
+In `README.statement_ingester.md`: add the provider to the supported-sources table, add a
 paragraph under provider notes (file naming, what it gives, any command-line or data-file
 options it needs, the wording understood so far), and add anything unverified to the known
 limitations.

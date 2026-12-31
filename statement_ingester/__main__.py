@@ -1,10 +1,10 @@
 """CLI.
 
 One directory, one provider:
-    python -m statements_ingest STATEMENTS_DIR --store STORE_DIR --person AB [--provider P]
+    python -m statement_ingester STATEMENTS_DIR --store STORE_DIR --person AB [--provider P]
 
 Everything described by a data file (see docs/examples/ingest.example.yaml):
-    python -m statements_ingest --data-file ingest.yaml [--allow-update] [--dry-run]
+    python -m statement_ingester --data-file ingest.yaml [--allow-update] [--dry-run]
 """
 from __future__ import annotations
 
@@ -188,7 +188,7 @@ def print_gaps(store, parser, person):
 
 
 def build_parser():
-    ap = argparse.ArgumentParser(prog="python -m statements_ingest", description=__doc__,
+    ap = argparse.ArgumentParser(prog="python -m statement_ingester", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("statements_dir", type=Path, nargs="?",
                     help="directory containing statement files (not with --data-file)")

@@ -6,7 +6,7 @@ parts. They are independent of each other.
 | Part | What it is for | Start here |
 |---|---|---|
 | **Financial flow analyser** | Money flows: bank accounts and credit cards. Categorises transactions, produces monthly income and expenditure summaries, and splits transactions between owners for shared finances. | [README.flow_analyser.md](README.flow_analyser.md) |
-| **Statement ingester** | Investments and pensions: reads statements (PDF) from different providers and turns them into uniform, date-ordered CSV tables, so the performance of an individual GIA, ISA or pension can be checked and analysed, and consolidated across providers and people. | [README.statements_ingest.md](README.statements_ingest.md) |
+| **Statement ingester** | Investments and pensions: reads statements (PDF) from different providers and turns them into uniform, date-ordered CSV tables, so the performance of an individual GIA, ISA or pension can be checked and analysed, and consolidated across providers and people. | [README.statement_ingester.md](README.statement_ingester.md) |
 
 The analyser looks at where money goes. The ingester looks at what money in investment
 and pension accounts is doing. The ingester's output is designed to feed later analysis
@@ -32,7 +32,7 @@ inspect_pdf.py                       look at a PDF's metadata and text layer (ma
 scripts/                             small permanent tools, such as `inspect_pdf.py`. See [README.scripts.md](README.scripts.md).
 tests/scripts/                       tests for those tools
 
-statements_ingest/                   ingester package (providers, store, CLI)
+statement_ingester/                   ingester package (providers, store, CLI)
 tests/ingest/                        tests for the ingester (see its README)
 
 scripts/                             helper scripts
