@@ -34,7 +34,7 @@ Each statement in the data file has a `type`:
 | Type | Input | Status |
 |---|---|---|
 | `bank-lloyds` | Lloyds data in the [standard CSV format](docs/standard_csv_format.md). Raw bank exports are converted first by `scripts/prepare-flow-inputs.py` | Working |
-| `credit-card-amex` | American Express CSV: `Date` (DD/MM/YYYY), `Description`, `Card Member`, `Account #`, `Amount` (positive = spend, negative = credit) | Working |
+| `credit-card-amex` | American Express data in the [standard CSV format](docs/standard_csv_format.md). Raw downloads are converted first by `scripts/prepare-flow-inputs.py` | Working |
 | `credit-card-capital-one` | Capital One CSV in either of two layouts, detected from the exact header row: a CSV derived from PDF statements (`statement_date`, `posting_date`, `transaction_date`, `description`, `credit`, `debit`) or the official website export (`postedDate`, `debitCreditCode`, ...) | Working |
 | `debit-monzo`, `isa-vanguard`, `interest`, `pension` | | Not implemented: reported as an error if used |
 
