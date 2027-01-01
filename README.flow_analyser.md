@@ -23,6 +23,7 @@ All work is organised by UK tax year (6 April to 5 April).
 | `flow-analyser.py` | The main analysis: loads statements, classifies them, prints reports. |
 | `flow-analyser-control-file-checker.py` | Strict validator for `control.yaml`. See [known gaps](#known-gaps): it is currently out of step with the main script. |
 | `find-specified-transactions.py` | Lists transactions above or below an amount, optionally filtered by category or facet. |
+| `scripts/prepare-flow-inputs.py` | Converts the Lloyds and Amex downloads named in a data file, ready for the two scripts above that read statements. |
 
 The code is in the `flow_analyser/` package (`core/` for analysis and reports,
 `loaders/` for statement formats).
@@ -47,7 +48,8 @@ Amex and Capital One provide no running balance, so balances are recorded as zer
 1. A **data file** lists the tax years and, for each, the statement files to read.
 2. A **control file** defines the people, the categories, the facets and the default
    ownership, and points to a **rules file** for each statement type.
-3. A **loader** turns each CSV into transactions.
+3. Lloyds and Amex downloads are first converted to the standard CSV. A **loader** then turns
+   each CSV into transactions.
 4. For each transaction the **first matching rule** decides its category. Rules are tried
    in descending `priority` order, with ties kept in file order. If nothing matches, the
    transaction gets the default category and default ownership and is listed as uncategorised.
@@ -57,20 +59,31 @@ Amex and Capital One provide no running balance, so balances are recorded as zer
 
 ## Running it
 
+Lloyds and Amex downloads must be converted first. This writes the converted files, and a
+copy of the data file that uses them, into `gen/`:
+
+```
+python scripts/prepare-flow-inputs.py data.yaml gen/
+```
+
+Then run the analyser on `gen/data.yaml`, and rerun the conversion after any change to
+`data.yaml` or the downloads.
+
 ```
 # Everything in a data file, with the category summary
-python flow-analyser.py --data-file data.yaml --analyse
+python flow-analyser.py --data-file gen/data.yaml --analyse
 
 # One tax year, with the per-owner breakdown
-python flow-analyser.py --data-file data.yaml --tax-year 2024-2025 \
+python flow-analyser.py --data-file gen/data.yaml --tax-year 2024-2025 \
     --analyse --ownership-report
 
 # A facet report (for example the IHT group), for one owner
-python flow-analyser.py --data-file data.yaml --analyse \
+python flow-analyser.py --data-file gen/data.yaml --analyse \
     --facet-report IHT --ownership-report AB
 
-# A single statement, without a data file (bank-lloyds unless --statement-type is given)
-python flow-analyser.py --statement lloyds.csv --control-file control.yaml --analyse
+# A single statement, without a data file (bank-lloyds unless --statement-type is given).
+# A Lloyds or Amex file must already be converted.
+python flow-analyser.py --statement gen/lloyds.csv --control-file control.yaml --analyse
 ```
 
 Main options:
@@ -94,8 +107,8 @@ transaction failed the compulsory-facet check.
 ### Finding specific transactions
 
 ```
-python find-specified-transactions.py --data-file data.yaml --min-amount 500
-python find-specified-transactions.py --data-file data.yaml --min-amount 100 --max-amount 1000 \
+python find-specified-transactions.py --data-file gen/data.yaml --min-amount 500
+python find-specified-transactions.py --data-file gen/data.yaml --min-amount 100 --max-amount 1000 \
     --type debit --include-category gifts --raw-tsv
 ```
 
@@ -114,7 +127,8 @@ tax_years:
     description: Optional text
     statements:
       - type: bank-lloyds
-        file: lloyds-2024-2025.csv  # relative to this file
+        file: lloyds-2024-2025.csv  # the raw download; relative to this file
+        account_type: current       # optional, Lloyds only: current (default) or savings
 ```
 
 The tax-year labels are taken on trust; statements are not checked against them in

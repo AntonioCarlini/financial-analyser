@@ -1,7 +1,7 @@
 # Financial tools
 
 Personal tools for working with UK financial records. The repository has two main
-parts. They are independent of each other.
+parts. The analyser uses the ingester's converters for some bank and card downloads.
 
 | Part | What it is for | Start here |
 |---|---|---|
@@ -9,8 +9,9 @@ parts. They are independent of each other.
 | **Statement ingester** | Investments and pensions: reads statements (PDF) from different providers and turns them into uniform, date-ordered CSV tables, so the performance of an individual GIA, ISA or pension can be checked and analysed, and consolidated across providers and people. | [README.statement_ingester.md](README.statement_ingester.md) |
 
 The analyser looks at where money goes. The ingester looks at what money in investment
-and pension accounts is doing. The ingester's output is designed to feed later analysis
-tools, but nothing consumes it yet.
+and pension accounts is doing. The ingester's investment tables are designed to feed later
+analysis tools, but nothing consumes them yet. Separately, it converts Lloyds and Amex
+downloads to the [standard CSV format](docs/standard_csv_format.md), which the analyser reads.
 
 ## Repository layout
 
@@ -26,6 +27,7 @@ flow-analyser.py                     analyser: main script
 flow-analyser-control-file-checker.py
                                      analyser: strict validator for control.yaml
 find-specified-transactions.py       analyser: find transactions above/below a threshold
+standard_csv.py                      reads and writes the standard CSV (ingester and analyser)
 
 inspect_pdf.py                       look at a PDF's metadata and text layer (masked output available)
 
