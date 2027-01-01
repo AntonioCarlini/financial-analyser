@@ -186,7 +186,6 @@ from flow_analyser.core.control import (
 )
 
 from flow_analyser.loaders import load_statement_by_type
-from flow_analyser.loaders.lloyds import validate_transaction_types
 from flow_analyser.core.data import load_data_file, list_data_file_info
 from flow_analyser.core.reports import print_report, print_monthly_summary
 

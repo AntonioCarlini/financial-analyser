@@ -1,5 +1,4 @@
 from flow_analyser.loaders.base import load_statement_by_type
-from flow_analyser.loaders.lloyds import load_statement_lloyds
 from flow_analyser.loaders.monzo import load_statement_monzo
 from flow_analyser.loaders.standard import load_statement_standard
 from flow_analyser.loaders.capital_one import load_statement_capital_one
