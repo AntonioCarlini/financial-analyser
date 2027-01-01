@@ -3,11 +3,11 @@
 
     python3 scripts/prepare-flow-inputs.py DATA_FILE OUTPUT_DIR
 
-Each bank-lloyds statement is converted to the standard CSV in OUTPUT_DIR, and
+Each bank-lloyds and credit-card-amex statement is converted to the standard CSV in OUTPUT_DIR, and
 OUTPUT_DIR/data.yaml is written: a copy of DATA_FILE that uses the converted
 files. DATA_FILE and the raw statements are never changed.
 
-A statement may set `account_type: savings` (the default is current).
+A Lloyds statement may set `account_type: savings` (the default is current).
 """
 
 import argparse
@@ -20,9 +20,9 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import standard_csv
-from statement_ingester.providers import lloyds
+from statement_ingester.providers import amex, lloyds
 
-CONVERTERS = {"bank-lloyds": lloyds}
+CONVERTERS = {"bank-lloyds": lloyds, "credit-card-amex": amex}
 
 
 def build(data_file, out_dir):
@@ -59,7 +59,8 @@ def build(data_file, out_dir):
                 if converted.get(name, source) != source:
                     raise ValueError(f"another statement is also called {name}")
                 if name not in converted:
-                    rows = converter.parse(source, statement.get("account_type", "current"))
+                    options = {k: statement[k] for k in ("account_type",) if k in statement}
+                    rows = converter.parse(source, **options)
                     standard_csv.write(out_dir / name, rows, converter.SUPPORTED)
                     converted[name] = source
             except (OSError, ValueError) as exc:
