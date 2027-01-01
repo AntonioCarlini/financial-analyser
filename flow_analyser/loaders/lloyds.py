@@ -1,15 +1,17 @@
 
-import csv
-from datetime import datetime
+"""Lloyds loader. Reads the standard transaction CSV, not the raw bank export:
+convert that first (scripts/prepare-flow-inputs.py does it for a data file).
+"""
+
+from datetime import datetime, time
 from decimal import Decimal
 
-from flow_analyser.core.utils import print_pass, print_warning
+import standard_csv
 
 from flow_analyser.core.types import Transaction
 from flow_analyser.core.utils import (
     print_pass,
     print_warning,
-    parse_decimal,
 )
 
 
@@ -57,89 +59,39 @@ TRANSACTION_RULES = {
 }
 
 def load_statement_lloyds(filename, verbose, stats, control=None, statement_type=None):
+    print_pass(f"Analysing statment {filename}", verbose, stats)
+    records = standard_csv.read(filename)
+
     transactions = []
+    unknown_types = set()
 
-    expected_sort_code = None
-    expected_account_number = None
+    # The file is oldest first; flow expects newest first, like the Lloyds export.
+    # Numbering from 2 then gives each row its line number in that export.
+    for line_number, record in enumerate(reversed(records), start=2):
+        if record["source"] != "lloyds-csv":
+            raise RuntimeError(f"{filename}: not converted from a Lloyds export")
 
-    unknown_transaction_types = set()
+        amount = record["amount"]
+        transaction_type = record["type"] or ""
+        if transaction_type not in KNOWN_TRANSACTION_TYPES:
+            unknown_types.add(transaction_type)
 
-    with open(filename, newline="", encoding="utf-8") as csvfile:
-        print_pass(f"Analysing statment {filename}", verbose, stats)
-        reader = csv.DictReader(csvfile)
-
-        for line_number, row in enumerate(reader, start=2):
-
-            try:
-                date = datetime.strptime(
-                    row["Transaction Date"].strip(),
-                    "%d/%m/%Y"
-                )
-
-                transaction_type = row["Transaction Type"].strip()
-
-                description = row["Transaction Description"].strip()
-
-                sort_code = row["Sort Code"].strip()
-                account_number = row["Account Number"].strip()
-
-                debit = parse_decimal(
-                    row["Debit Amount"]
-                )
-
-                credit = parse_decimal(
-                    row["Credit Amount"]
-                )
-
-                balance = parse_decimal(
-                    row["Balance"]
-                )
-
-            except Exception as exc:
-                raise RuntimeError(
-                    f"Line {line_number}: {exc}"
-                )
-
-            if expected_sort_code is None:
-                expected_sort_code = sort_code
-                expected_account_number = account_number
-
-            if sort_code != expected_sort_code:
-                print_warning(
-                    f"line {line_number}: unexpected sort code "
-                    f"'{sort_code}'",
-                    stats,
-                )
-
-            if account_number != expected_account_number:
-                print_warning(
-                    f"line {line_number}: unexpected account number "
-                    f"'{account_number}'",
-                    stats,
-                )
-
-            if transaction_type not in KNOWN_TRANSACTION_TYPES:
-                unknown_transaction_types.add(transaction_type)
-
-            transactions.append(
-                Transaction(
-                    line_number=line_number,
-                    date=date,
-                    transaction_type=transaction_type,
-                    description=description,
-                    debit=debit,
-                    credit=credit,
-                    balance=balance,
-                    sort_code=sort_code,
-                    account_number=account_number,
-                )
+        transactions.append(
+            Transaction(
+                line_number=line_number,
+                date=datetime.combine(record["date"], time()),
+                transaction_type=transaction_type,
+                description=record["description"],
+                debit=-amount if amount < 0 else Decimal("0"),
+                credit=amount if amount > 0 else Decimal("0"),
+                balance=record["balance"],
+                sort_code=record["sort_code"],
+                account_number=record["account_ref"],
             )
-
-    for tx_type in sorted(unknown_transaction_types):
-        print_warning(
-            f"unknown transaction type '{tx_type}'",
-            stats,
         )
+
+    for transaction_type in sorted(unknown_types):
+        print_warning(f"unknown transaction type '{transaction_type}'", stats)
 
     return transactions
 
