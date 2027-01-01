@@ -24,7 +24,7 @@ tax_years:
   - year: "2026-2027"
     statements:
       - {type: bank-lloyds, file: ../data/lloyds.csv}
-      - {type: credit-card-amex, file: ../data/amex.csv}
+      - {type: credit-card-capital-one, file: ../data/card.csv}
 """
 
 
@@ -47,8 +47,8 @@ class PrepareFlowInputsTests(unittest.TestCase):
         self.assertEqual(self.run_script().returncode, 0)
         control, years, _ = load_data_file(self.root / "gen" / "data.yaml")
         self.assertEqual(Path(control).resolve(), (self.root / "rules/control.yaml").resolve())
-        lloyds, amex = years[0]["statements"]
-        self.assertEqual(Path(amex["file"]).resolve(), (self.root / "data/amex.csv").resolve())
+        lloyds, card = years[0]["statements"]
+        self.assertEqual(Path(card["file"]).resolve(), (self.root / "data/card.csv").resolve())
         rows = load_statement_by_type(
             "bank-lloyds", lloyds["file"], False, AnalysisResults(), None)
         self.assertEqual(
