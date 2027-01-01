@@ -61,6 +61,7 @@ Readers must not treat blank or `-` as zero.
 | `external_id`  | no             | Source's own transaction ID       |
 | `group_id`     | no             | Links rows that form one event    |
 | `source_file`  | no             | Input file name                   |
+| `source_line`  | no             | Row in the input file; header is 1 |
 
 ### Foreign currency
 
@@ -125,6 +126,6 @@ Change the revision (`txn-2`, and so on) when a column is added, removed, moved 
 A made-up card purchase:
 
 ```
-revision,transaction_date,date,time,statement_date,source,account_type,account_ref,seq,kind,description,amount,currency,sort_code,card_holder,type,balance,location,counterparty,external_id,group_id,source_file,original_amount,original_currency,fx_rate,fx_fee,ticker,isin,instrument_name,quantity,price,price_currency,fees,withholding_tax,value_gbp,settlement_date,reference,merchant_category,country,recurring,status,wallet,tx_hash
-txn-1,2026-05-21,2026-05-22,-,2026-06-01,example-card-pdf,card,0000,1,payment,EXAMPLE CAFE,-4.50,GBP,-,-,-,-,Abingdon,-,-,-,example.pdf,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+revision,transaction_date,date,time,statement_date,source,account_type,account_ref,seq,kind,description,amount,currency,sort_code,card_holder,type,balance,location,counterparty,external_id,group_id,source_file,source_line,original_amount,original_currency,fx_rate,fx_fee,ticker,isin,instrument_name,quantity,price,price_currency,fees,withholding_tax,value_gbp,settlement_date,reference,merchant_category,country,recurring,status,wallet,tx_hash
+txn-1,2026-05-21,2026-05-22,-,2026-06-01,example-card-pdf,card,0000,1,payment,EXAMPLE CAFE,-4.50,GBP,-,-,-,-,Abingdon,-,-,-,example.pdf,2,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
 ```
