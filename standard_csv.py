@@ -38,6 +38,7 @@ FIELDS = tuple(
     + _fields("sort_code card_holder type")
     + _fields("balance", type="decimal")
     + _fields("location counterparty external_id group_id source_file")
+    + _fields("source_line", type="int")
     + _fields("original_amount", type="decimal")
     + _fields("original_currency")
     + _fields("fx_rate fx_fee", type="decimal")
