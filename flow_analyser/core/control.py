@@ -158,6 +158,9 @@ def load_rules_file(filename):
 
 def get_rules_for_type(statement_type, control):
     """Look up and load the rules for a given statement type."""
+    # Temporary: both Lloyds loaders must use the same rules.
+    if statement_type == "bank-lloyds-universal":
+        statement_type = "bank-lloyds"
     if statement_type not in control.statement_handling:
         raise ValueError(f"No rules file defined for statement type '{statement_type}'")
     rules_file = control.statement_handling[statement_type]["rules_file"]
