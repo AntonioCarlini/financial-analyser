@@ -4,7 +4,7 @@ Base loader dispatcher.
 
 from flow_analyser.loaders.lloyds import load_statement_lloyds
 from flow_analyser.loaders.monzo import load_statement_monzo
-from flow_analyser.loaders.amex import load_statement_amex
+from flow_analyser.loaders.standard import load_statement_standard
 from flow_analyser.loaders.capital_one import load_statement_capital_one
 from flow_analyser.loaders.vanguard import load_statement_vanguard
 from flow_analyser.loaders.interest import load_statement_interest
@@ -19,7 +19,7 @@ def load_statement_by_type(statement_type, filename, verbose, stats, control):
     dispatcher = {
         "bank-lloyds": load_statement_lloyds,
         "debit-monzo": load_statement_monzo,
-        "credit-card-amex": load_statement_amex,
+        "credit-card-amex": load_statement_standard,
         "credit-card-capital-one": load_statement_capital_one,
         "isa-vanguard": load_statement_vanguard,
         "interest": load_statement_interest,
