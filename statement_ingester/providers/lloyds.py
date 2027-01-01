@@ -11,7 +11,7 @@ from pathlib import Path
 
 import standard_csv
 
-SUPPORTED = {"sort_code", "type", "balance", "source_file"}
+SUPPORTED = {"sort_code", "type", "balance", "source_file", "source_line"}
 
 KINDS = {
     "BGC": "deposit", "CSH": "deposit", "DEP": "deposit", "FPI": "deposit",
@@ -25,7 +25,7 @@ def _money(text):
     return Decimal(text) if text else Decimal("0")
 
 
-def _row(raw, account_type, source_file):
+def _row(raw, account_type, source_file, source_line):
     get = lambda name: raw[name].strip()
     debit, credit = _money(raw["Debit Amount"]), _money(raw["Credit Amount"])
     if debit and credit:
@@ -43,6 +43,7 @@ def _row(raw, account_type, source_file):
         "currency": "GBP",
         "balance": Decimal(get("Balance").replace(",", "")),
         "source_file": source_file,
+        "source_line": source_line,
     }
 
 
@@ -55,9 +56,10 @@ def parse(path, account_type="current"):
     rows = []
     with open(path, newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
-        for raw in reader:
+        # Records are counted from 2, as the header is line 1.
+        for source_line, raw in enumerate(reader, start=2):
             try:
-                rows.append(_row(raw, account_type, Path(path).name))
+                rows.append(_row(raw, account_type, Path(path).name, source_line))
             except (KeyError, ValueError, InvalidOperation, AttributeError) as exc:
                 raise ValueError(f"{path} line {reader.line_num}: {exc!r}") from None
     if len({(r["sort_code"], r["account_ref"]) for r in rows}) > 1:
