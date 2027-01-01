@@ -5,6 +5,7 @@
 
 import argparse
 import csv
+import sys
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -18,6 +19,37 @@ KINDS = {
     "CHQ": "payment", "DD": "payment", "DEB": "payment", "FPO": "payment",
     "SO": "payment", "CPT": "withdrawal", "TFR": "transfer",
 }
+
+# The direction each transaction type should go: +1 money in, -1 money out,
+# 0 either way.
+DIRECTIONS = {
+    "BGC": 1,   # bank giro credit
+    "CHQ": -1,  # cheque paid to someone else
+    "COR": 0,   # correction by the bank
+    "CPT": -1,  # cashpoint withdrawal
+    "CSH": 1,   # cash paid in
+    "DD": -1,   # direct debit
+    "DEB": 0,   # debit card payment or refund
+    "DEP": 1,   # deposit of a cheque
+    "FPI": 1,   # faster payment in
+    "FPO": -1,  # faster payment out
+    "SO": -1,   # standing order
+    "TFR": 0,   # transfer
+}
+
+
+def check(rows):
+    """Return warnings about transaction types. None of them stops a conversion."""
+    warnings = []
+    for row in sorted(rows, key=lambda r: r["source_line"]):
+        code, amount, line = row["type"], row["amount"], row["source_line"]
+        if code not in DIRECTIONS:
+            warnings.append(f"line {line}: unknown transaction type '{code}'")
+        elif DIRECTIONS[code] * amount < 0:
+            expected = "in" if DIRECTIONS[code] > 0 else "out"
+            warnings.append(f"line {line}: {code} expected money {expected}, "
+                            f"but the amount is {amount:,.2f}")
+    return warnings
 
 
 def _money(text):
@@ -81,6 +113,8 @@ def main(argv=None):
     try:
         rows = parse(args.input, args.account_type)
         standard_csv.write(args.output, rows, SUPPORTED)
+        for warning in check(rows):
+            print(f"WARNING {args.input}: {warning}", file=sys.stderr)
     except (OSError, ValueError) as exc:
         ap.exit(1, f"error: {exc}\n")
     print(f"{len(rows)} rows written to {args.output}")

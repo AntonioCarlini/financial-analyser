@@ -63,6 +63,8 @@ def build(data_file, out_dir):
                     rows = converter.parse(source, **options)
                     standard_csv.write(out_dir / name, rows, converter.SUPPORTED)
                     converted[name] = source
+                    for warning in getattr(converter, "check", lambda _: [])(rows):
+                        print(f"WARNING {source}: {warning}", file=sys.stderr)
             except (OSError, ValueError) as exc:
                 failures.append(f"{source}: {exc}")
             statement["file"] = name
