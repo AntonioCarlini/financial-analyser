@@ -7,19 +7,21 @@ Each bank-lloyds and credit-card-amex statement is converted to the standard CSV
 OUTPUT_DIR/data.yaml is written: a copy of DATA_FILE that uses the converted
 files. DATA_FILE and the raw statements are never changed.
 
-Capital One is converted from PDF statements, so it is named once for all years:
+Capital One and NatWest are converted from PDF statements, so each is named once
+for all years:
 
     pdf_sources:
       credit-card-capital-one: ../data/capone/202?-??-??.pdf
+      bank-natwest: ../data/natwest/*.pdf     # one account only
 
-and each tax year that includes it has `- type: credit-card-capital-one` with no
-`file:`.
+and each tax year that includes one has `- type: ...` with no `file:`.
 
 A Lloyds statement may set `account_type: savings` (the default is current).
 """
 
 import argparse
 import glob
+import importlib
 import io
 import os
 import sys
@@ -34,19 +36,24 @@ import standard_csv
 from statement_ingester.providers import amex, lloyds
 
 CONVERTERS = {"bank-lloyds": lloyds, "credit-card-amex": amex}
-PDF_TYPE = "credit-card-capital-one"
+# type -> (module in statement_ingester.providers, output file name, label)
+PDF_CONVERTERS = {
+    "credit-card-capital-one": ("capitalone", "CapitalOne-{}.csv", "Capital One"),
+    "bank-natwest": ("natwest", "NatWest_{}.csv", "NatWest"),
+}
 
 
-def convert_pdfs(pattern, base, out_dir, years):
-    """Write CapitalOne-<year>.csv for each year. Return a list of failures."""
+def convert_pdfs(statement_type, pattern, base, out_dir, years):
+    """Write one file for each tax year. Return a list of failures."""
+    module, filename, label = PDF_CONVERTERS[statement_type]
     # Imported here so that only data files that need it require pdfplumber.
-    from statement_ingester.providers import capitalone
+    converter = importlib.import_module(f"statement_ingester.providers.{module}")
 
     pattern = os.path.expanduser(pattern)
     paths = sorted(glob.glob(os.path.join(glob.escape(str(base)), pattern)))
     if not paths:
         return [f"no PDF files match {pattern} (relative to {base})"]
-    targets = {y: out_dir / f"CapitalOne-{y}.csv" for y in years}
+    targets = {y: out_dir / filename.format(y) for y in years}
     for target in targets.values():
         target.unlink(missing_ok=True)
 
@@ -56,7 +63,7 @@ def convert_pdfs(pattern, base, out_dir, years):
     out, err = io.StringIO(), io.StringIO()
     try:
         with redirect_stdout(out), redirect_stderr(err):
-            status = capitalone.main(args)
+            status = converter.main(args)
     except SystemExit as exc:  # a bad argument, such as a malformed tax year
         status = exc.code
     # Show problems only, not a line for every PDF that was fine.
@@ -64,8 +71,8 @@ def convert_pdfs(pattern, base, out_dir, years):
         if status not in (0, 3) or "WARNING" in line or "ERROR" in line:
             print(line, file=sys.stderr)
     if status not in (0, 3):  # 3 is written, with coverage warnings
-        return ["Capital One conversion failed (see above)"]
-    return [f"no Capital One transactions for {y}"
+        return [f"{label} conversion failed (see above)"]
+    return [f"no {label} transactions for {y}"
             for y, target in targets.items() if not target.exists()]
 
 
@@ -90,18 +97,19 @@ def build(data_file, out_dir):
 
     converted, failures = {}, []  # converted: output name -> source
     pdf_sources = data.pop("pdf_sources", None) or {}
-    unknown = set(pdf_sources) - {PDF_TYPE}
+    unknown = set(pdf_sources) - set(PDF_CONVERTERS)
     if unknown:
         raise ValueError(f"pdf_sources: unsupported types {sorted(unknown)}")
-    pdf_years = []
+    pdf_years = {}  # type -> tax years that include it
     for year in data.get("tax_years", []):
         for statement in year.get("statements", []):
-            if statement["type"] == PDF_TYPE:
+            kind = statement["type"]
+            if kind in PDF_CONVERTERS:
                 if "file" in statement:
-                    failures.append(f"{year['year']}: remove `file:` from the {PDF_TYPE} "
+                    failures.append(f"{year['year']}: remove `file:` from the {kind} "
                                     "entry; it is built from pdf_sources")
-                pdf_years.append(str(year["year"]))
-                statement["file"] = f"CapitalOne-{year['year']}.csv"
+                pdf_years.setdefault(kind, []).append(str(year["year"]))
+                statement["file"] = PDF_CONVERTERS[kind][1].format(year["year"])
                 continue
             converter = CONVERTERS.get(statement["type"])
             if converter is None:
@@ -126,13 +134,13 @@ def build(data_file, out_dir):
             statement["file"] = name
 
     count = len(converted)
-    if pdf_years:
-        if PDF_TYPE not in pdf_sources:
-            failures.append(f"pdf_sources has no entry for {PDF_TYPE}")
-        else:
-            problems = convert_pdfs(pdf_sources[PDF_TYPE], base, out_dir, pdf_years)
-            failures += problems
-            count += 0 if problems else len(pdf_years)
+    for kind, years in pdf_years.items():
+        if kind not in pdf_sources:
+            failures.append(f"pdf_sources has no entry for {kind}")
+            continue
+        problems = convert_pdfs(kind, pdf_sources[kind], base, out_dir, years)
+        failures += problems
+        count += 0 if problems else len(years)
 
     if not failures:
         target_data.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")

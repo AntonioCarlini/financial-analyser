@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from unittest import mock
@@ -12,8 +13,9 @@ from unittest import mock
 from flow_analyser.core.data import load_data_file
 from flow_analyser.core.types import AnalysisResults
 from flow_analyser.loaders import load_statement_by_type
-from statement_ingester.providers import capitalone
+from statement_ingester.providers import capitalone, natwest
 from tests.test_capitalone_provider import load
+from tests.test_natwest_provider import build as natwest_pages
 
 SCRIPT = Path(__file__).parent.parent / "scripts" / "prepare-flow-inputs.py"
 
@@ -123,6 +125,45 @@ class CapitalOnePdfTests(unittest.TestCase):
         _, failures = self.build()
         self.assertIn("no PDF files match", failures[0])
         self.assertFalse((self.root / "gen" / "data.yaml").exists())
+
+
+NATWEST_DATA = """\
+pdf_sources:
+  bank-natwest: ../data/natwest/*.pdf
+control_file: control.yaml
+tax_years:
+  - year: "2025-2026"
+    statements:
+      - type: bank-natwest
+"""
+
+
+class NatWestPdfTests(unittest.TestCase):
+    def test_pdfs_become_the_year_file(self):
+        pages = natwest_pages((date(2026, 3, 28), date(2026, 4, 27)), "100.00",
+                              [(30, "MAR", "50.00"), (5, "APR", "-20.00"),
+                               (10, "APR", "5.00")])
+        spec = importlib.util.spec_from_file_location("prepare", SCRIPT)
+        script = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(script)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data" / "natwest").mkdir(parents=True)
+            (root / "data" / "natwest" / "statement.pdf").write_bytes(b"")
+            (root / "rules").mkdir()
+            (root / "rules" / "data.yaml").write_text(NATWEST_DATA, encoding="utf-8")
+            with mock.patch.object(natwest, "read_pages", lambda path: pages), \
+                    redirect_stderr(io.StringIO()):
+                result = script.build(root / "rules/data.yaml", root / "gen")
+            self.assertEqual(result, (1, []))
+            _, years, _ = load_data_file(root / "gen" / "data.yaml")
+            rows = load_statement_by_type(
+                "bank-natwest", years[0]["statements"][0]["file"],
+                False, AnalysisResults(), None)
+        self.assertEqual(
+            [(t.line_number, t.debit, t.credit, t.balance) for t in rows],
+            [(2, Decimal("20.00"), Decimal("0"), Decimal("130.00")),  # newest first
+             (3, Decimal("0"), Decimal("50.00"), Decimal("150.00"))])
 
 
 if __name__ == "__main__":

@@ -51,6 +51,7 @@ def load_statement_standard(filename, verbose, stats, control=None, statement_ty
 
     # Back into the order of the original download. Capital One statements are
     # numbered oldest first but have always been handed on newest first, so
-    # that one is reversed to leave report listings as they were.
+    # that one is reversed to leave report listings as they were. NatWest is
+    # numbered newest first, and is handed on that way, like Lloyds.
     newest_first = any(r["source"] == "capitalone-pdf" for r in records)
     return sorted(transactions, key=lambda t: t.line_number, reverse=newest_first)

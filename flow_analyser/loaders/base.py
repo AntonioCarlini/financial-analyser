@@ -16,6 +16,7 @@ def load_statement_by_type(statement_type, filename, verbose, stats, control):
     """
     dispatcher = {
         "bank-lloyds": load_statement_standard,
+        "bank-natwest": load_statement_standard,
         "debit-monzo": load_statement_monzo,
         "credit-card-amex": load_statement_standard,
         "credit-card-capital-one": load_statement_standard,
