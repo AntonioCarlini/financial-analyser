@@ -7,12 +7,23 @@ Each bank-lloyds and credit-card-amex statement is converted to the standard CSV
 OUTPUT_DIR/data.yaml is written: a copy of DATA_FILE that uses the converted
 files. DATA_FILE and the raw statements are never changed.
 
+Capital One is converted from PDF statements, so it is named once for all years:
+
+    pdf_sources:
+      credit-card-capital-one: ../data/capone/202?-??-??.pdf
+
+and each tax year that includes it has `- type: credit-card-capital-one` with no
+`file:`.
+
 A Lloyds statement may set `account_type: savings` (the default is current).
 """
 
 import argparse
+import glob
+import io
 import os
 import sys
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 import yaml
@@ -23,6 +34,39 @@ import standard_csv
 from statement_ingester.providers import amex, lloyds
 
 CONVERTERS = {"bank-lloyds": lloyds, "credit-card-amex": amex}
+PDF_TYPE = "credit-card-capital-one"
+
+
+def convert_pdfs(pattern, base, out_dir, years):
+    """Write CapitalOne-<year>.csv for each year. Return a list of failures."""
+    # Imported here so that only data files that need it require pdfplumber.
+    from statement_ingester.providers import capitalone
+
+    pattern = os.path.expanduser(pattern)
+    paths = sorted(glob.glob(os.path.join(glob.escape(str(base)), pattern)))
+    if not paths:
+        return [f"no PDF files match {pattern} (relative to {base})"]
+    targets = {y: out_dir / f"CapitalOne-{y}.csv" for y in years}
+    for target in targets.values():
+        target.unlink(missing_ok=True)
+
+    args = paths + ["--output-dir", str(out_dir)]
+    for year in years:
+        args += ["--tax-year", year]
+    out, err = io.StringIO(), io.StringIO()
+    try:
+        with redirect_stdout(out), redirect_stderr(err):
+            status = capitalone.main(args)
+    except SystemExit as exc:  # a bad argument, such as a malformed tax year
+        status = exc.code
+    # Show problems only, not a line for every PDF that was fine.
+    for line in (out.getvalue() + err.getvalue()).splitlines():
+        if status not in (0, 3) or "WARNING" in line or "ERROR" in line:
+            print(line, file=sys.stderr)
+    if status not in (0, 3):  # 3 is written, with coverage warnings
+        return ["Capital One conversion failed (see above)"]
+    return [f"no Capital One transactions for {y}"
+            for y, target in targets.items() if not target.exists()]
 
 
 def build(data_file, out_dir):
@@ -45,8 +89,20 @@ def build(data_file, out_dir):
             data[key] = relocate(data[key])
 
     converted, failures = {}, []  # converted: output name -> source
+    pdf_sources = data.pop("pdf_sources", None) or {}
+    unknown = set(pdf_sources) - {PDF_TYPE}
+    if unknown:
+        raise ValueError(f"pdf_sources: unsupported types {sorted(unknown)}")
+    pdf_years = []
     for year in data.get("tax_years", []):
         for statement in year.get("statements", []):
+            if statement["type"] == PDF_TYPE:
+                if "file" in statement:
+                    failures.append(f"{year['year']}: remove `file:` from the {PDF_TYPE} "
+                                    "entry; it is built from pdf_sources")
+                pdf_years.append(str(year["year"]))
+                statement["file"] = f"CapitalOne-{year['year']}.csv"
+                continue
             converter = CONVERTERS.get(statement["type"])
             if converter is None:
                 statement["file"] = relocate(statement["file"])
@@ -69,9 +125,18 @@ def build(data_file, out_dir):
                 failures.append(f"{source}: {exc}")
             statement["file"] = name
 
+    count = len(converted)
+    if pdf_years:
+        if PDF_TYPE not in pdf_sources:
+            failures.append(f"pdf_sources has no entry for {PDF_TYPE}")
+        else:
+            problems = convert_pdfs(pdf_sources[PDF_TYPE], base, out_dir, pdf_years)
+            failures += problems
+            count += 0 if problems else len(pdf_years)
+
     if not failures:
         target_data.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
-    return len(converted), failures
+    return count, failures
 
 
 def main(argv=None):
@@ -87,7 +152,7 @@ def main(argv=None):
         print(f"FAILED {failure}", file=sys.stderr)
     if failures:
         return 1
-    print(f"{count} statements converted into {args.output_dir}")
+    print(f"{count} files written to {args.output_dir}")
     return 0
 
 

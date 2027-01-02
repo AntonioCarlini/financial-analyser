@@ -1,13 +1,19 @@
+import importlib.util
+import io
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from decimal import Decimal
 from pathlib import Path
+from unittest import mock
 
 from flow_analyser.core.data import load_data_file
 from flow_analyser.core.types import AnalysisResults
 from flow_analyser.loaders import load_statement_by_type
+from statement_ingester.providers import capitalone
+from tests.test_capitalone_provider import load
 
 SCRIPT = Path(__file__).parent.parent / "scripts" / "prepare-flow-inputs.py"
 
@@ -24,7 +30,7 @@ tax_years:
   - year: "2026-2027"
     statements:
       - {type: bank-lloyds, file: ../data/lloyds.csv}
-      - {type: credit-card-capital-one, file: ../data/card.csv}
+      - {type: debit-monzo, file: ../data/card.csv}
 """
 
 
@@ -62,6 +68,60 @@ class PrepareFlowInputsTests(unittest.TestCase):
         result = self.run_script()
         self.assertEqual(result.returncode, 1)
         self.assertIn("FAILED", result.stderr)
+        self.assertFalse((self.root / "gen" / "data.yaml").exists())
+
+
+PDF_DATA = """\
+pdf_sources:
+  credit-card-capital-one: ../data/capone/202?-??-??.pdf
+control_file: control.yaml
+tax_years:
+  - year: "2025-2026"
+    statements:
+      - type: credit-card-capital-one
+"""
+
+
+class CapitalOnePdfTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        # A space in the path, as real directories may have one.
+        self.root = Path(tmp.name, "my files")
+        (self.root / "data" / "capone").mkdir(parents=True)
+        (self.root / "rules").mkdir()
+        (self.root / "rules" / "data.yaml").write_text(PDF_DATA, encoding="utf-8")
+        spec = importlib.util.spec_from_file_location("prepare", SCRIPT)
+        self.script = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.script)
+
+    def build(self):
+        err = io.StringIO()
+        with mock.patch.object(capitalone, "extract_transactions",
+                               lambda path: capitalone.parse_pages(load())), \
+                redirect_stderr(err):
+            return self.script.build(self.root / "rules/data.yaml", self.root / "gen")
+
+    def add_pdf(self, name):
+        (self.root / "data" / "capone" / name).write_bytes(b"")
+
+    def test_pdfs_become_the_year_file(self):
+        self.add_pdf("2025-04-21.pdf")
+        self.add_pdf("letter.pdf")  # does not match the pattern
+        self.assertEqual(self.build(), (1, []))
+        _, years, _ = load_data_file(self.root / "gen" / "data.yaml")
+        rows = load_statement_by_type(
+            "credit-card-capital-one", years[0]["statements"][0]["file"],
+            False, AnalysisResults(), None)
+        self.assertEqual([(t.line_number, t.debit, t.credit) for t in rows],
+                         [(3, Decimal("0"), Decimal("5.00")),  # newest first
+                          (2, Decimal("25.00"), Decimal("0"))])
+        self.assertEqual({t.transaction_type for t in rows}, {"CAPITAL_ONE"})
+        self.assertNotIn("pdf_sources", (self.root / "gen/data.yaml").read_text())
+
+    def test_no_matching_pdfs_fails(self):
+        _, failures = self.build()
+        self.assertIn("no PDF files match", failures[0])
         self.assertFalse((self.root / "gen" / "data.yaml").exists())
 
 

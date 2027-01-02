@@ -1,7 +1,6 @@
 from flow_analyser.loaders.base import load_statement_by_type
 from flow_analyser.loaders.monzo import load_statement_monzo
 from flow_analyser.loaders.standard import load_statement_standard
-from flow_analyser.loaders.capital_one import load_statement_capital_one
 from flow_analyser.loaders.vanguard import load_statement_vanguard
 from flow_analyser.loaders.interest import load_statement_interest
 from flow_analyser.loaders.pension import load_statement_pension

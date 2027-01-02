@@ -20,7 +20,8 @@ def load_statement_standard(filename, verbose, stats, control=None, statement_ty
     transactions = []
     unknown_card_members = set()
 
-    for record in standard_csv.read(filename):
+    records = standard_csv.read(filename)
+    for record in records:
         amount = record["amount"]
 
         member = record["card_holder"]
@@ -48,5 +49,8 @@ def load_statement_standard(filename, verbose, stats, control=None, statement_ty
     for member in sorted(unknown_card_members):
         print_warning(f"Unknown card member '{member}' on statement {filename}", stats)
 
-    # Back into the order of the original download.
-    return sorted(transactions, key=lambda t: t.line_number)
+    # Back into the order of the original download. Capital One statements are
+    # numbered oldest first but have always been handed on newest first, so
+    # that one is reversed to leave report listings as they were.
+    newest_first = any(r["source"] == "capitalone-pdf" for r in records)
+    return sorted(transactions, key=lambda t: t.line_number, reverse=newest_first)
