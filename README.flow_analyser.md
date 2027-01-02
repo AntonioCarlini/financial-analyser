@@ -23,7 +23,7 @@ All work is organised by UK tax year (6 April to 5 April).
 | `flow-analyser.py` | The main analysis: loads statements, classifies them, prints reports. |
 | `flow-analyser-control-file-checker.py` | Strict validator for `control.yaml`. See [known gaps](#known-gaps): it is currently out of step with the main script. |
 | `find-specified-transactions.py` | Lists transactions above or below an amount, optionally filtered by category or facet. |
-| `scripts/prepare-flow-inputs.py` | Converts the Lloyds and Amex downloads named in a data file, ready for the two scripts above that read statements. |
+| `scripts/prepare-flow-inputs.py` | Converts the Lloyds, Amex and Capital One inputs named in a data file, ready for the two scripts above that read statements. |
 
 The code is in the `flow_analyser/` package (`core/` for analysis and reports,
 `loaders/` for statement formats).
@@ -36,7 +36,7 @@ Each statement in the data file has a `type`:
 |---|---|---|
 | `bank-lloyds` | Lloyds data in the [standard CSV format](docs/standard_csv_format.md). Raw bank exports are converted first by `scripts/prepare-flow-inputs.py` | Working |
 | `credit-card-amex` | American Express data in the [standard CSV format](docs/standard_csv_format.md). Raw downloads are converted first by `scripts/prepare-flow-inputs.py` | Working |
-| `credit-card-capital-one` | Capital One CSV in either of two layouts, detected from the exact header row: a CSV derived from PDF statements (`statement_date`, `posting_date`, `transaction_date`, `description`, `credit`, `debit`) or the official website export (`postedDate`, `debitCreditCode`, ...) | Working |
+| `credit-card-capital-one` | Capital One data in the [standard CSV format](docs/standard_csv_format.md). Statement PDFs are converted first by `scripts/prepare-flow-inputs.py` (see [the data file](#the-data-file)). The website CSV download is not supported | Working |
 | `debit-monzo`, `isa-vanguard`, `interest`, `pension` | | Not implemented: reported as an error if used |
 
 Whatever the source, every row becomes one common transaction: date, transaction type,
@@ -48,7 +48,7 @@ Amex and Capital One provide no running balance, so balances are recorded as zer
 1. A **data file** lists the tax years and, for each, the statement files to read.
 2. A **control file** defines the people, the categories, the facets and the default
    ownership, and points to a **rules file** for each statement type.
-3. Lloyds and Amex downloads are first converted to the standard CSV. A **loader** then turns
+3. Lloyds and Amex downloads and Capital One PDFs are first converted to the standard CSV. A **loader** then turns
    each CSV into transactions.
 4. For each transaction the **first matching rule** decides its category. Rules are tried
    in descending `priority` order, with ties kept in file order. If nothing matches, the
@@ -59,7 +59,7 @@ Amex and Capital One provide no running balance, so balances are recorded as zer
 
 ## Running it
 
-Lloyds and Amex downloads must be converted first. This writes the converted files, and a
+Lloyds, Amex and Capital One inputs must be converted first. This writes the converted files, and a
 copy of the data file that uses them, into `gen/`:
 
 ```
@@ -67,7 +67,7 @@ python scripts/prepare-flow-inputs.py data.yaml gen/
 ```
 
 Then run the analyser on `gen/data.yaml`, and rerun the conversion after any change to
-`data.yaml` or the downloads.
+`data.yaml`, the downloads or the PDFs.
 
 ```
 # Everything in a data file, with the category summary
@@ -82,7 +82,7 @@ python flow-analyser.py --data-file gen/data.yaml --analyse \
     --facet-report IHT --ownership-report AB
 
 # A single statement, without a data file (bank-lloyds unless --statement-type is given).
-# A Lloyds or Amex file must already be converted.
+# A Lloyds, Amex or Capital One file must already be converted.
 python flow-analyser.py --statement gen/lloyds.csv --control-file control.yaml --analyse
 ```
 
@@ -131,8 +131,21 @@ tax_years:
         account_type: current       # optional, Lloyds only: current (default) or savings
 ```
 
+Capital One is built from statement PDFs, so they are named once for all years, and each year
+that includes Capital One has an entry with no `file`:
+
+```yaml
+pdf_sources:
+  credit-card-capital-one: ~/statements/202?-??-??.pdf   # or relative to this file
+tax_years:
+  - year: "2024-2025"
+    statements:
+      - type: credit-card-capital-one
+```
+
 The tax-year labels are taken on trust; statements are not checked against them in
-data-file mode.
+data-file mode. The exception is Capital One, where the label picks which transactions
+from the PDFs are used, so it must be written like `2024-2025`.
 
 ## The control file
 

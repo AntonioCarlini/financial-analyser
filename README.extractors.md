@@ -8,7 +8,7 @@ original file.
 | Script | Input | Output | Analyser type |
 |---|---|---|---|
 | [`extract_natwest.py`](extractors/extract_natwest.py) | NatWest account statements, monthly PDFs | one CSV per UK tax year, in the Lloyds column layout | `bank-natwest` (loader not written yet) |
-| [`extract_capitalone.py`](extractors/extract_capitalone.py) | Capital One UK credit card statements, monthly PDFs | one CSV per UK tax year, six columns (below) | `capital_one.py` |
+| [`extract_capitalone.py`](extractors/extract_capitalone.py) | Capital One UK credit card statements, monthly PDFs | one CSV per UK tax year, six columns (below) | none: the analyser now uses `statement_ingester/providers/capitalone.py` |
 
 ## Conventions
 
@@ -195,7 +195,7 @@ Error messages contain file names, page and line numbers, never statement text o
 | `debit` | Amount paid out (purchases), else empty |
 
 Rows are in statement date order, then in the order printed. Amounts have two decimals,
-no currency sign. Check that this header is one the Capital One loader accepts.
+no currency sign. The analyser no longer reads this layout.
 
 ### Limits
 

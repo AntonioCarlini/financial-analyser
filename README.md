@@ -10,8 +10,8 @@ parts. The analyser uses the ingester's converters for some bank and card downlo
 
 The analyser looks at where money goes. The ingester looks at what money in investment
 and pension accounts is doing. The ingester's investment tables are designed to feed later
-analysis tools, but nothing consumes them yet. Separately, it converts Lloyds and Amex
-downloads to the [standard CSV format](docs/standard_csv_format.md), which the analyser reads.
+analysis tools, but nothing consumes them yet. Separately, it converts Lloyds, Amex and Capital One
+data to the [standard CSV format](docs/standard_csv_format.md), which the analyser reads.
 
 ## Repository layout
 

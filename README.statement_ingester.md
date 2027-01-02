@@ -26,13 +26,14 @@ checked), and manual entry of a pension's opening position.
 
 ## Bank and card downloads
 
-Two converters turn a download into the [standard CSV format](docs/standard_csv_format.md)
-that the analyser reads. They run on their own, one file at a time, and use neither the data
+Three converters turn bank and card data into the [standard CSV format](docs/standard_csv_format.md)
+that the analyser reads. They run on their own, and use neither the data
 file below nor the store:
 
 ```
 python -m statement_ingester.providers.lloyds export.csv -o standard.csv
 python -m statement_ingester.providers.amex amex.csv -o standard.csv
+python -m statement_ingester.providers.capitalone PDF_OR_DIR --output-dir OUT
 ```
 
 ## Requirements
@@ -351,6 +352,7 @@ statement_ingester/
   providers/
     __init__.py      registries: PROVIDERS and DOCUMENT_TYPES
     amex.py          converter to the standard CSV
+    capitalone.py    converter to the standard CSV (from statement PDFs)
     lloyds.py        converter to the standard CSV
     freetrade.py
     investengine.py
