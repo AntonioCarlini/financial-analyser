@@ -2,7 +2,7 @@
 
 Revision: `txn-1`
 
-This is the CSV that converters write and `flow_analyser` reads (for Lloyds, Amex and Capital One). It is a specification for `standard_csv.py`, which reads and writes it.
+This is the CSV that converters write and `flow_analyser` reads (for Lloyds, Amex, Capital One and NatWest). It is a specification for `standard_csv.py`, which reads and writes it.
 
 One row is one movement in one account, in money or coin. Holdings, valuations and period totals are outside this format.
 

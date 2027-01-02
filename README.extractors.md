@@ -7,7 +7,7 @@ original file.
 
 | Script | Input | Output | Analyser type |
 |---|---|---|---|
-| [`extract_natwest.py`](extractors/extract_natwest.py) | NatWest account statements, monthly PDFs | one CSV per UK tax year, in the Lloyds column layout | `bank-natwest` (loader not written yet) |
+| [`extract_natwest.py`](extractors/extract_natwest.py) | NatWest account statements, monthly PDFs | one CSV per UK tax year, in the Lloyds column layout | none: `bank-natwest` uses `statement_ingester/providers/natwest.py` |
 | [`extract_capitalone.py`](extractors/extract_capitalone.py) | Capital One UK credit card statements, monthly PDFs | one CSV per UK tax year, six columns (below) | none: the analyser now uses `statement_ingester/providers/capitalone.py` |
 
 ## Conventions
